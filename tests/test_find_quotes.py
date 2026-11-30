@@ -388,3 +388,15 @@ def test_broken_archive_fails_instead_of_silently_returning_incomplete_history(t
     result = run_codex_search(tmp_path, '.', '--format', 'jsonl', check=False)
     assert result.returncode and f'cannot decompress transcript {compressed}' in result.stderr
     assert not result.stdout
+
+
+def test_codex_message_takes_the_project_of_its_turn(tmp_path):
+    turn = lambda cwd: dict(timestamp='2026-10-26T10:00:00Z', type='turn_context', payload=dict(cwd=cwd))
+    codex_session(tmp_path, 'moved', '/home/me', [
+        codex_user('2026-10-26T10:00:01Z', ('user.text', 'before the move')), turn('/repos/switch'),
+        codex_user('2026-10-26T10:00:02Z', ('user.text', 'after the move'))])
+    rows = [json.loads(line) for line in run_search(tmp_path, '--format', 'jsonl').stdout.splitlines()]
+    assert [(row['text'], row['project']) for row in rows] == [
+        ('before the move', '/home/me'), ('after the move', '/repos/switch')]
+    found = run_search(tmp_path, '--project', 'switch', '--format', 'jsonl', '--jobs', '1').stdout
+    assert [json.loads(line)['text'] for line in found.splitlines()] == ['after the move']

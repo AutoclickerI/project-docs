@@ -8,21 +8,24 @@ notes; a match in a question is not attributed to the owner. Claude Code and Cod
 transcripts.owner_records, which lens refresh and review triage also use: it reads each record's structure and
 skips Codex sessions that Claude Code or codex exec drive. Codex .jsonl.zst archives are streamed with zstd;
 their source receipts name the archive and decompressed line. Distinct source files are retained even if an
-archive and plain rollout share a name. Hermes keeps top-level interactive sessions and skips injected notices.
+archive and plain rollout share a name. A Codex message's project is the working directory of its turn. Transcript
+files are scanned in parallel (--jobs). Hermes keeps top-level interactive sessions and skips injected notices.
 """
 import argparse
 import json
+import os
 import re
 import sqlite3
 import sys
-from contextlib import closing
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 # The skill is symlinked from ~/.claude/skills and ~/.agents/skills; the resolved path is the harness repo.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from transcripts import (answered_questions, answers_text, owner_records, question_answers, session_meta,
-                    transcript_lines, utc_instant)  # noqa: E402
+from transcripts import (answered_questions, answers_text, owner_records, question_answers,  # noqa: E402
+                         utc_instant)
 
 HERMES_SOURCES = ("tui", "telegram", "local", "cli")       # sessions the owner types into
 OUT_OF_BAND = re.compile(r"^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*(.*?)\s*\[/OUT-OF-BAND USER MESSAGE\]\s*$", re.S)
@@ -79,47 +82,82 @@ def answer_match_summary(locations):
         "Match spans the rendered question/answer formatting; no component matches separately.")
 
 
+def claude_paths(root):
+    return sorted(root.glob("*/*.jsonl"))
+
+
+def codex_paths(root):
+    return sorted([*root.glob("**/rollout-*.jsonl"), *root.glob("**/rollout-*.jsonl.zst")])
+
+
 def claude_messages(root, project, since):
-    for path in sorted(root.glob("*/*.jsonl")):
-        dir_match = project is None or project.lower() in path.parent.name.lower()
-        for no, rec, text in owner_records(path):
-            ts = rec.get("timestamp", "")
-            if before_since(ts, since):
-                continue
-            if project and not dir_match and project.lower() not in str(rec.get("cwd", "")).lower():
-                continue
-            record = dict(timestamp=ts, client="claude", project=rec.get("cwd") or path.parent.name,
-                          text=text, source=f"{path}:{no}")
-            # Preserve recorded session context as evidence, without changing owner_records selection.
-            if "sessionKind" in rec:
-                record["source_provenance"] = {"sessionKind": rec["sessionKind"]}
-            answered = answered_questions(rec)
-            if answered is not None:
-                record["question_answers"] = question_answers(answered)
-            yield record
+    for path in claude_paths(root):
+        yield from claude_file(path, project, since)
 
 
 def codex_messages(root, project, since):
-    paths = [*root.glob("**/rollout-*.jsonl"), *root.glob("**/rollout-*.jsonl.zst")]
-    for path in sorted(paths):
-        with closing(transcript_lines(path)) as lines:
-            meta = session_meta(next(lines, ""), path)
-        if project and project.lower() not in str(meta.get("cwd", "")).lower():
+    for path in codex_paths(root):
+        yield from codex_file(path, project, since)
+
+
+def claude_file(path, project, since):
+    dir_match = project is None or project.lower() in path.parent.name.lower()
+    for no, rec, text in owner_records(path):
+        ts = rec.get("timestamp", "")
+        if before_since(ts, since):
             continue
-        for no, rec, text in owner_records(path):       # none in a session another agent drives
-            # A subagent thread opens with copies of its parent's messages, stamped with the fork time.
-            if (rec.get("metadata") or {}).get("inherited_user_message"):
-                continue
-            ts = rec.get("timestamp", "")
-            if before_since(ts, since):
-                continue
-            record = dict(timestamp=ts, client="codex", project=meta.get("cwd", path.name), text=text,
-                          source=f"{path}:{no}")
-            pairs = codex_question_answers(text, record["source"])
-            if pairs is not None:
-                record["question_answers"] = pairs
-                record["text"] = answers_text(pairs)
+        if project and not dir_match and project.lower() not in str(rec.get("cwd", "")).lower():
+            continue
+        record = dict(timestamp=ts, client="claude", project=rec.get("cwd") or path.parent.name,
+                      text=text, source=f"{path}:{no}")
+        # Preserve recorded session context as evidence, without changing owner_records selection.
+        if "sessionKind" in rec:
+            record["source_provenance"] = {"sessionKind": rec["sessionKind"]}
+        answered = answered_questions(rec)
+        if answered is not None:
+            record["question_answers"] = question_answers(answered)
+        yield record
+
+
+def codex_file(path, project, since):
+    for no, rec, text in owner_records(path):       # none in a session another agent drives
+        # A subagent thread opens with copies of its parent's messages, stamped with the fork time.
+        if (rec.get("metadata") or {}).get("inherited_user_message"):
+            continue
+        ts = rec.get("timestamp", "")
+        if before_since(ts, since):
+            continue
+        if project and project.lower() not in str(rec.get("cwd", "")).lower():
+            continue
+        record = dict(timestamp=ts, client="codex", project=rec.get("cwd", path.name), text=text,
+                      source=f"{path}:{no}")
+        pairs = codex_question_answers(text, record["source"])
+        if pairs is not None:
+            record["question_answers"] = pairs
+            record["text"] = answers_text(pairs)
+        yield record
+
+
+@lru_cache(maxsize=None)
+def compiled(pattern, flags):
+    return re.compile(pattern, flags)
+
+
+def matching(records, rx):
+    """The records whose text matches, each with where the match falls if it answers a question tool."""
+    for record in records:
+        if rx.search(record["text"]):
+            if "question_answers" in record:
+                record["match_locations"] = answer_matches(record["question_answers"], rx)
             yield record
+
+
+def file_hits(task):
+    reader, path, project, since, pattern, flags = task
+    return list(matching(READERS[reader](Path(path), project, since), compiled(pattern, flags)))
+
+
+READERS = dict(claude=claude_file, codex=codex_file)
 
 
 def hermes_messages(db_path, project, since):
@@ -170,6 +208,7 @@ def main():
     ap.add_argument("--format", choices=("text", "jsonl"), default="text",
                     help="text excerpts or full JSON records with exact timestamps and source receipts")
     ap.add_argument("--case", action="store_true", help="case-sensitive match")
+    ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1), help="parallel file readers")
     ap.add_argument("--claude-root", default=str(Path.home() / ".claude/projects"))
     ap.add_argument("--codex-root", default=str(Path.home() / ".codex/sessions"))
     ap.add_argument("--hermes-db", default=str(Path.home() / ".hermes/state.db"))
@@ -177,28 +216,28 @@ def main():
     ap.add_argument("--no-codex", action="store_true")
     ap.add_argument("--no-hermes", action="store_true")
     args = ap.parse_args()
-    if args.max < 0:
-        ap.error("--max must be nonnegative")
+    if args.max < 0 or args.jobs < 1:
+        ap.error("--max must be nonnegative and --jobs positive")
 
-    rx = re.compile(args.pattern, 0 if args.case else re.IGNORECASE)
-    sources = []
+    flags = 0 if args.case else re.IGNORECASE
+    rx = compiled(args.pattern, flags)
+    paths = []
     if not args.no_claude:
-        sources.append(claude_messages(Path(args.claude_root), args.project, args.since))
+        paths += [("claude", path) for path in claude_paths(Path(args.claude_root))]
     if not args.no_codex:
-        sources.append(codex_messages(Path(args.codex_root), args.project, args.since))
-    if not args.no_hermes:
-        sources.append(hermes_messages(args.hermes_db, args.project, args.since))
-
+        paths += [("codex", path) for path in codex_paths(Path(args.codex_root))]
+    paths.sort(key=lambda task: -task[1].stat().st_size)        # largest first balances the workers
+    tasks = [(reader, str(path), args.project, args.since, args.pattern, flags) for reader, path in paths]
     hits = []
-    for src in sources:
-        for record in src:
-            text = record["text"]
-            m = rx.search(text)
-            if not m:
-                continue
-            if "question_answers" in record:
-                record["match_locations"] = answer_matches(record["question_answers"], rx)
-            hits.append(record)
+    if args.jobs == 1:
+        for task in tasks:
+            hits += file_hits(task)
+    else:
+        with ProcessPoolExecutor(args.jobs) as pool:
+            for found in pool.map(file_hits, tasks):
+                hits += found
+    if not args.no_hermes:
+        hits += matching(hermes_messages(args.hermes_db, args.project, args.since), rx)
 
     hits.sort(key=lambda record: (utc_instant(record["timestamp"]), tuple(record[field] for field in FIELDS)))
     for record in hits[-args.max:] if args.max else hits:

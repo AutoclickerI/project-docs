@@ -116,15 +116,25 @@ def owner_text(rec):
 def owner_records(transcript_path):
     """Yield (line, record, text) for each message the human typed or answered in a question tool, from a Claude
     Code or Codex transcript; line is the record's 1-based line in the file and text is owner_text(record). A
-    Codex thread that another agent drives (session_meta.originator) has none."""
+    Codex thread that another agent drives (session_meta.originator) has none. A Codex record gets the working
+    directory in effect at its line as "cwd": session_meta's, then each turn_context's."""
     path = Path(transcript_path or "")
     if not path.is_file():
         return
+    cwd = None
     with closing(transcript_lines(path)) as fh:
         for no, line in enumerate(fh, 1):
-            if no == 1 and any(driver in str(session_meta(line, path).get("originator", "")).lower()
-                               for driver in AGENT_DRIVERS):
-                return
+            if no == 1:
+                meta = session_meta(line, path)
+                if any(driver in str(meta.get("originator", "")).lower() for driver in AGENT_DRIVERS):
+                    return
+                cwd = meta.get("cwd")
+            if '"type":"turn_context"' in line[:160]:
+                try:
+                    cwd = json.loads(line)["payload"].get("cwd", cwd)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    pass
+                continue
             # Owner records contain one of these keys; the many tool and model records skip the JSON parse.
             if '"human"' not in line and '"answers"' not in line and '"user.' not in line:
                 continue
@@ -134,6 +144,8 @@ def owner_records(transcript_path):
                 continue
             text = owner_text(rec)
             if text and text.strip():
+                if cwd is not None:
+                    rec.setdefault("cwd", cwd)
                 yield no, rec, text
 
 
