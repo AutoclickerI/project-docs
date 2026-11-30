@@ -19,7 +19,7 @@ Use AGENTS.md as the sole boot file. Keep its practice and commands project-spec
 
 <What this repo is and its G0 in the owner's terms.> Owner: <Owner>.
 
-Start at [PLAN Now](docs/PLAN.md#now). Only [CONSTRAINTS](docs/CONSTRAINTS.md) binds: every other line in these docs, this file included, is a default to change when G0 gains, and you decide alone everything GOAL does not reserve for <Owner>. Read [project resources](docs/RESOURCES.md) when choosing hosts or models.
+Start at [PLAN Now](docs/PLAN.md#now), the current order. Only [CONSTRAINTS](docs/CONSTRAINTS.md) binds: every other line in these docs, this file included, is a default to change when G0 gains, and you decide alone everything GOAL does not reserve for <Owner>. Read [project resources](docs/RESOURCES.md) when choosing hosts or models.
 Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/reference/environment.md), [FINDINGS](docs/FINDINGS.md), [SOTA](docs/SOTA.md), [RULINGS](docs/RULINGS.md) and <docs/reference/...> on demand.
 
 ## Practice
@@ -27,7 +27,8 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 - Follow PLAN Now, fix its bottleneck first and reuse caches and lane outputs from the environment doc.
 - Update PLAN Levers with each verdict and change priorities through Now.
 - Read the CONSTRAINTS boundary cases and ask <Owner> about unresolved ones.
-- At a session's start, grill <Owner> about every expired RULINGS entry before other work (project-docs grill).
+- Early in a session, after starting the work that does not depend on them, grill <Owner> about due RULINGS entries (project-docs grill).
+- Before stopping, or asking <Owner>, because an action seems forbidden or reserved, cite the CONSTRAINTS rule or GOAL reservation that says so; without one, proceed.
 - Use the smallest informative step and skip fallbacks and ritual checks.
 - *(graded projects)* Optimize the score as GOAL quotes it and spend the slack under its thresholds.
 - Before building, look for something to reuse; before deliberating, look the answer up or measure it.
@@ -112,7 +113,7 @@ The project's only limits. A limit written elsewhere binds only while it follows
 
 ### docs/RULINGS.md
 
-Record verbatim, sourced words behind current decisions about G0, ranking, confirmed rules and answers that G0 and good practice do not already settle, oldest first. Use `R-<YYYYMMDD>-<n>` and tag the owner's words `[<Owner>]`. Each owner-sourced rule cites an entry with `Confirmed:`. Each entry expires 7 days after its last date (its ID or `Confirmed:`) and binds until the owner answers again in the [grill](grill.md). Include fields only when they add information. Rewrite changed effects to their current state. Delete stale, superseded and falsely attributed entries, and mention false attributions in the commit. Ask about unrecoverable attributions.
+Record verbatim, sourced words behind current decisions about G0, ranking, confirmed rules and answers that G0 and good practice do not already settle, oldest first. Use `R-<YYYYMMDD>-<n>` and tag the owner's words `[<Owner>]`. Each owner-sourced rule cites an entry with `Confirmed:`. Give each entry a `Kind:`: `goal`, `priority` and `preference` come due 7 days after their last date (the ID or `Confirmed:`); a `judgment` names the measurement it rests on and comes due when that changes; a `temporary` entry names its scope and is deleted when the scope ends; a `grant` or `reservation` stands until the owner changes it. A due entry stays in effect until the owner answers in the [grill](grill.md). Include fields only when they add information. Rewrite changed effects to their current state. Delete stale, superseded and falsely attributed entries, and mention false attributions in the commit. Ask about unrecoverable attributions.
 
 In `Match`, give a regex for a dropped rule's typical wording. The checker scans owner docs and consumers for matches, skipping lines with a ruling ID, `superseded`, `not a rule` or `dropped agent rules`. Keep the table off the boot path.
 
@@ -123,6 +124,7 @@ In `Match`, give a regex for a dropped rule's typical wording. The checker scans
 > <Exact words in the original language and spelling.>
 
 - Source: <transcript path:line (including the current session) | commit>; <question or situation in one line>
+- Kind: goal | priority | preference | judgment (rests on <measurement>) | temporary (until <scope>) | grant | reservation
 - Effect: <rule n added or removed | G-ranking changed | answer's effect>
 - Confirmed: <YYYY-MM-DD of the latest answer>; <for a rule, verbatim yes with source, or "in the words" if they set the rule>
 - Intention: <if unclear from the words> (confirmed | inferred)
@@ -136,7 +138,7 @@ In `Match`, give a regex for a dropped rule's typical wording. The checker scans
 
 ### docs/PLAN.md
 
-Only Now binds. Use it as the first section and sole source for the order, chain and work in flight. Apply owner changes to priority, scope or stops in the same turn. Reorder on evidence and tell the owner why. List in-flight lanes whose result can change the next chain decision and park others with their SHA. Start independent work immediately, prioritize the bottleneck and run off-chain work that serves G0 if it takes nothing the chain needs. Let deadlines order work. Skip self-imposed dates, phases, batches and waits.
+Now is the current order: the first section and sole source for the order, chain and work in flight. It binds nothing; change it on evidence and say why. Apply owner changes to priority, scope or stops in the same turn. List in-flight lanes whose result can change the next chain decision and park others with their SHA. Start independent work immediately, prioritize the bottleneck and run off-chain work that serves G0 if it takes nothing the chain needs. Let deadlines order work. Skip self-imposed dates, phases, batches and waits.
 
 Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park production runs behind any named decision that could invalidate them. States are `active` and `next` (optionally with `: <detail>`), or `parked: <named blocker>`. Resume when the blocker clears and quote owner holds until lifted. Delete finished rows and route results to SOTA or FINDINGS. Update PLAN when decisions or states change. Put measurements, including loop times, in FINDINGS when the lane ends.
 
@@ -144,7 +146,7 @@ Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park
 # Plan
 
 ## Now
-Binding. Updated <date time>. Read after every compaction.
+Current order. Updated <date time>. Read after every compaction.
 - **Order** (<Owner>, R-<id>): 1. <...>; 2. <...>.
 - **Chain** (score <n of m>): <step> → <step> → <result>, blocked at <step> by <measured cause>. Give verdicts needed, measured time per verdict and earliest finish with all startable work in parallel.
 - **In flight**: <lane> can change <next chain decision>.

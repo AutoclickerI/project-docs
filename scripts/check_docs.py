@@ -10,7 +10,7 @@ target, PLAN levers, SOTA baseline, FINDINGS closed recipes and failures, CONSTR
 boundary cases), missing Setup or Inventory in docs/reference/environment.md when it exists,
 Setup/Inventory/Consumers headings in RESOURCES (move them to environment.md), AGENTS.md not linking PLAN
 Now, CONSTRAINTS and RESOURCES, AGENTS.md, CONSTRAINTS or RESOURCES repeating the global
-instructions, live capacity numbers in RESOURCES, superseded or expired RULINGS entries, rules without a class or
+instructions, live capacity numbers in RESOURCES, superseded or due RULINGS entries, rules without a class or
 source tag or out of order, owner rules whose cited rulings record no confirmation, RULINGS entries
 without a source, owner attributions without a RULINGS id, restated text, plan rows
 that serve no subgoal, closed recipes without a mechanism, what they leave open or a receipt, and listed
@@ -146,6 +146,12 @@ def check_sections(repo, rep):
                     "move it to docs/reference/environment.md")
 
 
+def imports_agents_only(path, directory):
+    """A CLAUDE.md whose only content is `@AGENTS.md` (Claude Code's import) loads the boot file instead of hiding it."""
+    lines = [l.strip() for l in (read(path) or "").splitlines() if l.strip() and not l.strip().startswith("<!--")]
+    return lines == ["@AGENTS.md"] and (directory / "AGENTS.md").is_file()
+
+
 def check_boot(repo, rep):
     agents = read(repo / "AGENTS.md") or ""
     for name in BOOT[1:]:
@@ -155,7 +161,7 @@ def check_boot(repo, rep):
     for d in [repo] + list(repo.parents):
         for f in CLAUDE_FILES:
             p = d / f
-            if p.is_file() and p.resolve() != home_claude:
+            if p.is_file() and p.resolve() != home_claude and not imports_agents_only(p, d):
                 where = "in the repo" if d == repo else "above the repo"
                 rep.add("ERROR", "boot", f"{p} {where} makes Claude Code read it instead of AGENTS.md; "
                         "move its content to AGENTS.md (or its owner file) and delete it")
@@ -302,6 +308,15 @@ def check_constraints(repo, rep, owner, have_rulings):
     check_confirmed(repo, rep, rel, owner_cites)
 
 
+def confirmed_line(entry):
+    """The 'Confirmed:' value when it records a yes: a date, quoted words or 'in the words'; empty or negative is none."""
+    m = re.search(r"^\s*-\s*Confirmed\s*:(.*)$", entry, re.M | re.I)
+    value = m.group(1).strip() if m else ""
+    if not value or re.match(r"(no|not|none|n/?a|tbd|pending|-)\b", value, re.I):
+        return None
+    return value
+
+
 def check_confirmed(repo, rep, rel, owner_cites):
     """A rule from the owner's words exists only after their yes: one of its cited rulings carries 'Confirmed:'."""
     text = read(repo / "docs" / "RULINGS.md")
@@ -310,7 +325,7 @@ def check_confirmed(repo, rep, rel, owner_cites):
     entries = {}
     for chunk in re.split(r"^#+\s*(?=R-\d{8}-\d+)", text, flags=re.M)[1:]:
         entries[chunk.split()[0]] = chunk
-    confirmed = {rid for rid, body in entries.items() if re.search(r"^\s*-\s*Confirmed\s*:", body, re.M | re.I)}
+    confirmed = {rid for rid, body in entries.items() if confirmed_line(body)}
     missing = [f"rule {n} ({rel}:{no})" for n, no, ids in owner_cites if ids and not set(ids) & confirmed]
     if missing:
         rep.add("WARN", "rules", f"{len(missing)} rule(s) from the owner's words cite no RULINGS entry with 'Confirmed:' (the owner's "
@@ -337,15 +352,25 @@ def check_rulings(repo, rep, files):
                     rep.add("ERROR", "rulings", f"{path.relative_to(repo)}:{no} cites {rid}, which no RULINGS entry defines")
 
 
-def check_expired(repo, rep, max_age, today):
-    """A decision expires max_age days after the owner last stated or confirmed it: its ID date or a date on its
-    'Confirmed:' line. It binds until the owner answers again."""
+AGED_KINDS = {"goal", "priority", "preference"}   # owner intent that drifts; other kinds come due on events
+
+
+def check_due(repo, rep, max_age, today):
+    """Decisions come due by kind: goal, priority and preference max_age days after the owner last stated or
+    confirmed them (the ID date or a date on 'Confirmed:'); an entry without a Kind counts as aged. A judgment comes
+    due when its measurement changes, a temporary entry ends with its scope, and grants and reservations stand until
+    the owner changes them, so the checker only lists how many entries lack a Kind."""
     text = read(repo / "docs" / "RULINGS.md")
     if text is None:
         return
-    expired = []
+    due, untyped = [], 0
     for chunk in re.split(r"^#+\s*(?=R-\d{8}-\d+)", text, flags=re.M)[1:]:
         rid = chunk.split()[0]
+        kind = re.search(r"^\s*-\s*Kind\s*:\s*([a-z]+)", chunk, re.M | re.I)
+        kind = kind.group(1).lower() if kind else None
+        untyped += kind is None
+        if kind is not None and kind not in AGED_KINDS:
+            continue
         dates = [rid[2:6] + "-" + rid[6:8] + "-" + rid[8:10]]
         dates += ["-".join(d) for line in re.findall(r"^\s*-\s*Confirmed\s*:(.*)$", chunk, re.M | re.I)
                   for d in ISO_DATE.findall(line)]
@@ -356,11 +381,13 @@ def check_expired(repo, rep, max_age, today):
             except ValueError:
                 pass
         if valid and (today - max(valid)).days > max_age:
-            expired.append(rid)
-    if expired:
-        more = ", ..." if len(expired) > 8 else ""
-        rep.add("WARN", "expired", f"{len(expired)} decision(s) last stated or confirmed over {max_age} days ago "
-                f"({', '.join(expired[:8])}{more}); grill the owner about them")
+            due.append(rid)
+    if due:
+        more = ", ..." if len(due) > 8 else ""
+        rep.add("WARN", "due", f"{len(due)} goal, priority, preference or untyped decision(s) last stated or confirmed over "
+                f"{max_age} days ago ({', '.join(due[:8])}{more}); grill the owner about them")
+    if untyped:
+        rep.add("INFO", "due", f"{untyped} RULINGS entr(y/ies) without 'Kind:'; each counts as aged until typed")
 
 
 RULE_WORDS = re.compile(r"\b(must|never|do not|don't|required to|is required|are required|forbidden|may not|not allowed|only if|only when)\b", re.I)
@@ -569,7 +596,7 @@ def main():
     ap.add_argument("repo", nargs="?", default=".")
     ap.add_argument("--owner", help="owner name used in tags, e.g. Ada (default: 'Owner: X' in AGENTS.md)")
     ap.add_argument("--quiet", action="store_true", help="omit INFO lines")
-    ap.add_argument("--max-age", type=int, default=7, help="days after which a RULINGS decision expires (default 7)")
+    ap.add_argument("--max-age", type=int, default=7, help="days after which a goal, priority or preference decision comes due (default 7)")
     args = ap.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -593,7 +620,7 @@ def main():
     check_serves(repo, rep, files)
     check_constraints(repo, rep, owner, (repo / "docs" / "RULINGS.md").is_file())
     check_rulings(repo, rep, files)
-    check_expired(repo, rep, args.max_age, dt.date.today())
+    check_due(repo, rep, args.max_age, dt.date.today())
     check_attributions(repo, rep, owner, files)
     check_rule_wording(repo, rep, owner, files)
     check_links(repo, rep, files)

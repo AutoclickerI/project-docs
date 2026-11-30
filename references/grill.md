@@ -1,12 +1,12 @@
 # Grill
 
-Settle the owner's intent before work starts or turns: a wrong decision costs one question here and a lane of work later. The owner's intent changes, so decisions expire and are asked again.
+Settle the owner's intent before work starts or turns: a wrong decision costs one question here and a lane of work later. The owner's intent changes, so decisions come due and are asked again.
 
 ## When
 
 - A project starts, or its goal, direction or scope changes.
 - The owner asks to be grilled or interviewed.
-- A decision expired: its RULINGS entry was last stated or confirmed more than 7 days ago (`scripts/check_docs.py` lists them). The first session after expiry asks before other work; an expired decision binds until the owner answers.
+- A decision is due by its kind ([RULINGS](doc-set.md#docsrulingsmd); `scripts/check_docs.py` lists those due by age). Start the work that does not depend on the answer first, since the question tool waits for the owner, then ask. A due decision stays in effect until answered.
 
 ## Before asking
 
@@ -20,7 +20,7 @@ Settle the owner's intent before work starts or turns: a wrong decision costs on
 - Ask through the question tool, one question per call, never in chat text: an owner away from the screen misses a question in chat. Ask next whichever open decision has its parents settled and changes the most work.
 - One decision per question and per option, with your recommended answer and its reason. No self-set date, phase or hold inside any option.
 - Name the plan's weakest premise and what the field calls the problem whenever either changes the answer.
-- For an expired decision, quote it with its date and recommend keep, change or drop by today's evidence: drop when its effect is done, no live work uses it, or it follows from G0 and good practice.
+- For a due decision, quote it with its date and recommend keep, change or drop by today's evidence: drop when its effect is done, no live work uses it, or it follows from G0 and good practice.
 - Surface conflicts with earlier answers, the goal tree or hard limits immediately. Quote both sides, explain the conflict and ask what reflects intent.
 - Stop when no decision is open and you can predict the next answer. Write the settled decisions back as a short numbered list.
 

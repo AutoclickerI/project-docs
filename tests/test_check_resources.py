@@ -281,7 +281,32 @@ def test_decisions_expire_after_max_age(repo, monkeypatch, capsys):
         f"## R-{old}-2 — reconfirmed\n> also\n- Source: chat\n- Confirmed: {today.isoformat()}; yes\n"
         f"## R-{fresh}-1 — new\n> new\n- Source: chat\n")
     _, out = run_checker(repo, monkeypatch, capsys)
-    assert f"1 decision(s) last stated or confirmed over 7 days ago (R-{old}-1)" in out
+    assert f"1 goal, priority, preference or untyped decision(s) last stated or confirmed over 7 days ago (R-{old}-1)" in out
+
+
+def test_grants_and_reservations_do_not_age(repo, monkeypatch, capsys):
+    import datetime as dt
+    old = (dt.date.today() - dt.timedelta(days=30)).strftime("%Y%m%d")
+    (repo / "docs/RULINGS.md").write_text(
+        f"# Rulings\n## R-{old}-1 — grant\n> do it\n- Source: chat\n- Kind: grant\n"
+        f"## R-{old}-2 — goal\n> aim\n- Source: chat\n- Kind: goal\n")
+    _, out = run_checker(repo, monkeypatch, capsys)
+    assert f"1 goal, priority, preference or untyped decision(s) last stated or confirmed over 7 days ago (R-{old}-2)" in out
+
+
+def test_an_empty_or_negative_confirmation_is_not_one():
+    assert checker.confirmed_line("- Confirmed: 2026-11-30; in the words\n")
+    for value in ("", "no", "not yet", "pending"):
+        assert checker.confirmed_line(f"- Confirmed: {value}\n") is None
+
+
+def test_claude_md_that_only_imports_agents_md_is_allowed(repo, monkeypatch, capsys):
+    (repo / "CLAUDE.md").write_text("@AGENTS.md\n")
+    _, out = run_checker(repo, monkeypatch, capsys)
+    assert "makes Claude Code read it instead of AGENTS.md" not in out
+    (repo / "CLAUDE.md").write_text("@AGENTS.md\nAlso run the tests.\n")
+    _, out = run_checker(repo, monkeypatch, capsys)
+    assert "makes Claude Code read it instead of AGENTS.md" in out
 
 
 def test_a_link_to_rulings_is_not_an_attribution(repo, monkeypatch, capsys):
