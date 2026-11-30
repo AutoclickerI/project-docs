@@ -352,14 +352,14 @@ def check_rulings(repo, rep, files):
                     rep.add("ERROR", "rulings", f"{path.relative_to(repo)}:{no} cites {rid}, which no RULINGS entry defines")
 
 
-AGED_KINDS = {"goal", "priority", "preference"}   # owner intent that drifts; other kinds come due on events
+AGED_KINDS = {"priority", "preference"}   # quick steers that drift; other kinds come due on events
 
 
 def check_due(repo, rep, max_age, today):
-    """Decisions come due by kind: goal, priority and preference max_age days after the owner last stated or
-    confirmed them (the ID date or a date on 'Confirmed:'); an entry without a Kind counts as aged. A judgment comes
-    due when its measurement changes, a temporary entry ends with its scope, and grants and reservations stand until
-    the owner changes them, so the checker only lists how many entries lack a Kind."""
+    """Decisions come due by kind: priority and preference max_age days after the owner last stated or confirmed
+    them (the ID date or a date on 'Confirmed:'); an entry without a Kind counts as aged. A judgment comes due when
+    its measurement changes, a temporary entry ends with its scope, and goals, grants and reservations stand until
+    the owner changes them or newer words or measurements conflict, so the checker only counts untyped entries."""
     text = read(repo / "docs" / "RULINGS.md")
     if text is None:
         return
@@ -384,7 +384,7 @@ def check_due(repo, rep, max_age, today):
             due.append(rid)
     if due:
         more = ", ..." if len(due) > 8 else ""
-        rep.add("WARN", "due", f"{len(due)} goal, priority, preference or untyped decision(s) last stated or confirmed over "
+        rep.add("WARN", "due", f"{len(due)} priority, preference or untyped decision(s) last stated or confirmed over "
                 f"{max_age} days ago ({', '.join(due[:8])}{more}); grill the owner about them")
     if untyped:
         rep.add("INFO", "due", f"{untyped} RULINGS entr(y/ies) without 'Kind:'; each counts as aged until typed")
@@ -596,7 +596,7 @@ def main():
     ap.add_argument("repo", nargs="?", default=".")
     ap.add_argument("--owner", help="owner name used in tags, e.g. Ada (default: 'Owner: X' in AGENTS.md)")
     ap.add_argument("--quiet", action="store_true", help="omit INFO lines")
-    ap.add_argument("--max-age", type=int, default=7, help="days after which a goal, priority or preference decision comes due (default 7)")
+    ap.add_argument("--max-age", type=int, default=7, help="days after which a priority or preference decision comes due (default 7)")
     args = ap.parse_args()
 
     repo = Path(args.repo).resolve()

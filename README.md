@@ -28,7 +28,7 @@ Modes:
 - **restructure**: rewrite existing docs around G0; recover the owner's words from Claude Code, Codex and Hermes transcripts; drop limits nobody can source.
 - **ruling**: record a decision; newer words replace older ones across the docs.
 
-Decisions come due by kind: the goal, priorities and preferences 7 days after the owner last stated or confirmed them, a judgment when its measurement changes, a temporary instruction with its scope; grants and reservations stand until changed. A due decision stays in effect until the owner answers, and the next session asks. The method also carries a contest talk's rules: aim at the hardware ceiling and report results as a fraction of it, map every stage between a change and the result, reuse before building, read official documents in full, and ask why before changing a slow, bad or expensive result.
+The owner's goal and constraints are deliberate and bind; other words are partial evidence of intent, checked against them, with conflicts raised before acting. Decisions come due by kind: priorities and preferences 7 days after the owner last stated or confirmed them, a judgment when its measurement changes, a temporary instruction with its scope; the goal, grants and reservations stand until changed or contradicted. A due decision stays in effect until the owner answers, and the next session asks. The method also carries a contest talk's rules: aim at the hardware ceiling and report results as a fraction of it, map every stage between a change and the result, reuse before building, read official documents in full, and ask why before changing a slow, bad or expensive result.
 
 Tools: `scripts/check_docs.py` (layout, goal tree, unsourced rules, due decisions, rule wording outside CONSTRAINTS, broken links), `scripts/find_quotes.py` (the owner's own messages across transcripts), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
 
@@ -63,7 +63,7 @@ Open an issue with what an agent misread after using the skill, a rule that bloc
 
 ## 한국어 요약
 
-Codex와 Claude Code가 함께 쓰는 연구 저장소 문서 스킬입니다. 새 에이전트는 대화가 아니라 저장소 문서만 읽고 일하므로, 문서가 목표를 흐리거나 오래된 규칙을 남기면 목표를 잘못 읽고 시키지 않은 제약을 지킵니다. 이 스킬은 목표·제약·결정 원문·계획을 정해진 문서에 한 번씩만 적고, 시작할 때 질문으로 의도를 확정하며, 목표·우선순위·선호는 7일, 측정에 근거한 판단은 그 측정이 바뀌면 다시 묻습니다. 적용 전·후 비교에서 새 Codex 에이전트의 목표 이해(1.67→2.00)와 스스로 결정할 범위 이해(0.67→1.44)가 올랐습니다. CS·ML·하드웨어 연구에 맞춰 썼지만 특정 프로젝트에 묶이지 않습니다. 개선 의견은 이슈로 남겨 주세요.
+Codex와 Claude Code가 함께 쓰는 연구 저장소 문서 스킬입니다. 새 에이전트는 대화가 아니라 저장소 문서만 읽고 일하므로, 문서가 목표를 흐리거나 오래된 규칙을 남기면 목표를 잘못 읽고 시키지 않은 제약을 지킵니다. 이 스킬은 목표·제약·결정 원문·계획을 정해진 문서에 한 번씩만 적고, 시작할 때 질문으로 의도를 확정하며, 목표와 제약은 따르되 그 밖의 지시는 의도의 증거로 보고 어긋나면 먼저 경고하며, 우선순위·선호는 7일, 측정에 근거한 판단은 그 측정이 바뀌면 다시 묻습니다. 적용 전·후 비교에서 새 Codex 에이전트의 목표 이해(1.67→2.00)와 스스로 결정할 범위 이해(0.67→1.44)가 올랐습니다. CS·ML·하드웨어 연구에 맞춰 썼지만 특정 프로젝트에 묶이지 않습니다. 개선 의견은 이슈로 남겨 주세요.
 
 ## License
 
