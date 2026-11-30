@@ -10,8 +10,8 @@ target, PLAN levers, SOTA baseline, FINDINGS closed recipes and failures, CONSTR
 boundary cases), missing Setup or Inventory in docs/reference/environment.md when it exists,
 Setup/Inventory/Consumers headings in RESOURCES (move them to environment.md), AGENTS.md not linking PLAN
 Now, CONSTRAINTS and RESOURCES, AGENTS.md, CONSTRAINTS or RESOURCES repeating the global
-instructions, live capacity numbers in RESOURCES, superseded or due RULINGS entries, rules without a class or
-source tag or out of order, owner rules whose cited rulings record no confirmation, RULINGS entries
+instructions, live capacity numbers in RESOURCES, superseded or due RULINGS entries, unknown ruling kinds,
+rules without a class or source tag or out of order, owner rules whose cited rulings record no confirmation, RULINGS entries
 without a source, owner attributions without a RULINGS id, restated text, plan rows
 that serve no subgoal, closed recipes without a mechanism, what they leave open or a receipt, and listed
 consumers outside the repo that cite moved docs or bring back a dropped rule.
@@ -309,10 +309,11 @@ def check_constraints(repo, rep, owner, have_rulings):
 
 
 def confirmed_line(entry):
-    """The 'Confirmed:' value when it records a yes: a date, quoted words or 'in the words'; empty or negative is none."""
+    """The 'Confirmed:' value when it records a yes; empty, '-' or a negation outside quoted words is none."""
     m = re.search(r"^\s*-\s*Confirmed\s*:(.*)$", entry, re.M | re.I)
     value = m.group(1).strip() if m else ""
-    if not value or re.match(r"(no|not|none|n/?a|tbd|pending|-)\b", value, re.I):
+    unquoted = re.sub(r"[\"“][^\"”]*[\"”]", "", value)
+    if value in ("", "-") or re.search(r"\b(?:no|not|none|n/?a|tbd|pending)\b", unquoted, re.I):
         return None
     return value
 
@@ -353,13 +354,13 @@ def check_rulings(repo, rep, files):
 
 
 AGED_KINDS = {"priority", "preference"}   # quick steers that drift; other kinds come due on events
+KINDS = AGED_KINDS | {"goal", "judgment", "temporary", "grant", "reservation"}   # doc-set.md's RULINGS Kind
 
 
 def check_due(repo, rep, max_age, today):
-    """Decisions come due by kind: priority and preference max_age days after the owner last stated or confirmed
-    them (the ID date or a date on 'Confirmed:'); an entry without a Kind counts as aged. A judgment comes due when
-    its measurement changes, a temporary entry ends with its scope, and goals, grants and reservations stand until
-    the owner changes them or newer words or measurements conflict, so the checker only counts untyped entries."""
+    """Decisions come due by kind: priority, preference and untyped entries max_age days after the owner last stated
+    or confirmed them (the ID date or a date in a yes on 'Confirmed:'); other kinds come due on events. Warns on an
+    unknown kind, which would otherwise never come due."""
     text = read(repo / "docs" / "RULINGS.md")
     if text is None:
         return
@@ -369,11 +370,11 @@ def check_due(repo, rep, max_age, today):
         kind = re.search(r"^\s*-\s*Kind\s*:\s*([a-z]+)", chunk, re.M | re.I)
         kind = kind.group(1).lower() if kind else None
         untyped += kind is None
+        if kind is not None and kind not in KINDS:
+            rep.add("WARN", "rulings", f"{rid} has unknown Kind {kind!r}; use one of {', '.join(sorted(KINDS))}")
         if kind is not None and kind not in AGED_KINDS:
             continue
-        dates = [rid[2:6] + "-" + rid[6:8] + "-" + rid[8:10]]
-        dates += ["-".join(d) for line in re.findall(r"^\s*-\s*Confirmed\s*:(.*)$", chunk, re.M | re.I)
-                  for d in ISO_DATE.findall(line)]
+        dates = [rid[2:6] + "-" + rid[6:8] + "-" + rid[8:10]] + ["-".join(d) for d in ISO_DATE.findall(confirmed_line(chunk) or "")]
         valid = []
         for d in dates:
             try:

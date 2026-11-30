@@ -26,7 +26,7 @@ A fresh agent knows only what the repo's docs tell it, so the docs carry the pro
 - **init.** When the docs are absent, grill until G0, its target, the subgoals and open boundary cases are clear, then write the [doc set](references/doc-set.md).
 - **restructure.** Follow the [restructure workflow](references/restructure.md). Any doc may move, merge, be created or be deleted. Preserve hard limits and the words behind standing decisions.
 - **ruling.** Weigh the owner's words, update the owning file in the same change and record a standing decision in RULINGS. If intent is unclear, give your one-line reading and ask.
-- **review.** Record each outside finding once where the project routes reviews. Verify its state from code (done, in flight, parked, closed or untracked). Start work only if it changes a critical-chain step.
+- **review.** Record each outside finding once where the project routes reviews. Verify its state from code (done, in flight, parked, closed or untracked). Start critical-chain changes first and other G0 work that takes nothing the chain needs ([PLAN](references/doc-set.md#docsplanmd)).
 
 Run independent parts in parallel on available agents (as the owner's global instructions order them). Keep the boot path, owner questions and final check in the main session.
 

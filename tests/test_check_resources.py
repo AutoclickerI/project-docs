@@ -1,6 +1,7 @@
 """Resource docs stay minimal; environment details remain optional and off the boot path."""
 import importlib.util
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -295,10 +296,36 @@ def test_goals_grants_and_reservations_do_not_age(repo, monkeypatch, capsys):
     assert f"1 priority, preference or untyped decision(s) last stated or confirmed over 7 days ago (R-{old}-3)" in out
 
 
-def test_an_empty_or_negative_confirmation_is_not_one():
-    assert checker.confirmed_line("- Confirmed: 2026-11-30; in the words\n")
-    for value in ("", "no", "not yet", "pending"):
+def test_unknown_ruling_kinds_warn(repo):
+    (repo / "docs/RULINGS.md").write_text(
+        "## R-20261101-1 — typo\n- Kind: prefernce\n"
+        "## R-20261101-2 — measured\n- Kind: judgment (rests on latency)\n"
+        "## R-20261101-3 — scoped\n- Kind: temporary (until review)\n")
+    report = checker.Report()
+    checker.check_due(repo, report, 7, date(2026, 11, 30))
+    [(level, _, message)] = report.items
+    assert level == "WARN" and "R-20261101-1" in message and "prefernce" in message
+
+
+def test_a_confirmation_is_a_yes_without_negation_outside_quotes():
+    for value in ('2026-11-30; in the words', 'in the words.', '2026-11-24, "do not constrain the method"', '“nothing changes”'):
+        assert checker.confirmed_line(f"- Confirmed: {value}\n") == value
+    for value in ("", "-", "not yet, 2026-11-29", "2026-11-29; no, do not make this a rule",
+                  "2026-11-29; none", "2026-11-29; N/A", "2026-11-29; TBD", "2026-11-29; pending"):
         assert checker.confirmed_line(f"- Confirmed: {value}\n") is None
+
+
+def test_only_a_yes_dates_a_ruling(repo):
+    (repo / "docs/RULINGS.md").write_text(
+        "## R-20261101-1 — date after refusal\n- Kind: priority\n- Confirmed: not yet, 2026-11-29\n"
+        "## R-20261101-2 — dated refusal\n- Kind: preference\n- Confirmed: 2026-11-29; no, do not make this a rule\n"
+        '## R-20261101-3 — quote\n- Kind: priority\n- Confirmed: "yes, keep it" on 2026-11-29\n'
+        "## R-20261101-4 — dated yes\n- Kind: preference\n- Confirmed: 2026-11-29; in the words\n")
+    report = checker.Report()
+    checker.check_due(repo, report, 7, date(2026, 11, 30))
+    [(level, area, message)] = report.items
+    assert (level, area) == ("WARN", "due")
+    assert "(R-20261101-1, R-20261101-2)" in message
 
 
 def test_claude_md_that_only_imports_agents_md_is_allowed(repo, monkeypatch, capsys):

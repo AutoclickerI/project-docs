@@ -4,8 +4,10 @@ import importlib.util
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -50,6 +52,23 @@ def run_codex_search(root, pattern, *args, check=True):
 
 def run_search(root, *args):
     return run_codex_search(root, '.', *args)
+
+
+def test_hermes_duplicate_uses_the_earliest_rows_timestamp_and_id(tmp_path):
+    path = tmp_path / 'state.db'
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, cwd TEXT, parent_session_id TEXT);
+            CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT,
+                                   timestamp REAL, _compressed_summary INTEGER);
+            INSERT INTO sessions VALUES ('one', 'tui', '/repo', NULL);
+            INSERT INTO messages VALUES (1, 'one', 'user', 'owner words', 200, 0),
+                                        (2, 'one', 'user', 'owner words', 100, 0),
+                                        (3, 'one', 'user', 'owner words', 100, 0);
+        """)
+    [row] = quotes.hermes_messages(path, None, None)
+    assert datetime.fromisoformat(row['timestamp']).timestamp() == 100
+    assert row['source'] == f'{path} session one message 2'
 
 
 def test_jsonl_preserves_full_text_and_different_same_prefix_messages(tmp_path):

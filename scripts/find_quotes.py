@@ -169,11 +169,13 @@ def hermes_messages(db_path, project, since):
     since_ts = datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp() if since else 0
     marks = ",".join("?" * len(HERMES_SOURCES))
     rows = db.execute(
-        f"""SELECT min(m.timestamp), s.source, s.cwd, m.content, m.session_id, min(m.id)
-            FROM sessions s JOIN messages m ON m.session_id = s.id
-            WHERE s.parent_session_id IS NULL AND s.source IN ({marks}) AND m.role = 'user'
-              AND m._compressed_summary = 0 AND m.timestamp >= ?
-            GROUP BY m.session_id, m.content""", (*HERMES_SOURCES, since_ts))
+        f"""SELECT timestamp, source, cwd, content, session_id, id FROM (
+                SELECT m.timestamp, s.source, s.cwd, m.content, m.session_id, m.id,
+                       ROW_NUMBER() OVER (PARTITION BY m.session_id, m.content ORDER BY m.timestamp, m.id) AS rn
+                FROM sessions s JOIN messages m ON m.session_id = s.id
+                WHERE s.parent_session_id IS NULL AND s.source IN ({marks}) AND m.role = 'user'
+                  AND m._compressed_summary = 0 AND m.timestamp >= ?
+            ) WHERE rn = 1""", (*HERMES_SOURCES, since_ts))
     for ts, source, cwd, text, sid, mid in rows:
         text = text or ""
         m = OUT_OF_BAND.match(text)
