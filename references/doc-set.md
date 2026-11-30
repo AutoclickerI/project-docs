@@ -34,7 +34,7 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 - When a result is slow, bad or expensive, find why before changing it.
 - <Project practice, one line each.>
 - *(no global file)* Aim at GOAL's ceiling, report results as a fraction of it and work on the largest gap.
-- *(no global file)* Hard limits outrank G0, which outranks <Owner>'s rules. Follow one-time instructions, resolve contradictions in favor of G0 and report them. Keep holds until lifted.
+- *(no global file)* Hard limits outrank G0, which outranks <Owner>'s rules. When a message from <Owner> conflicts with G0, CONSTRAINTS or an earlier answer, tell <Owner> first with your proposed action. Follow one-time instructions and keep <Owner>'s explicit holds until lifted.
 
 ## Commands
 
