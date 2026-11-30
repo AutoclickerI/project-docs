@@ -36,7 +36,7 @@ Read each doc in full. Route facts by the [doc set](doc-set.md#skeletons) and ap
 
 ## 5. Ask the owner
 
-Use the [grill](grill.md) for unresolved questions, including uncertain hard-limit classifications and proposed rule removals. Batch unconfirmed rules into one keep-or-drop question. In a noninteractive run (delegation or `codex exec`), report questions and finish independent work. Leave unresolved limits open.
+Use the [grill](grill.md) for unresolved questions, including uncertain hard-limit classifications and proposed rule removals. Ask about unconfirmed rules in one multi-select question, one rule per option. In a noninteractive run (delegation or `codex exec`), report questions and finish independent work. Leave unresolved limits open.
 
 ## 6. Rewrite
 
@@ -49,7 +49,7 @@ Use the [grill](grill.md) for unresolved questions, including uncertain hard-lim
 ## 7. Validate
 
 - Run `python3 scripts/check_docs.py <repo> --owner <Owner>` and fix real defects. Verify links and ruling IDs, and run a check or `--help` for each tool that read a moved doc.
-- Do the [cold read](../SKILL.md#tools) once with a fresh subagent and fix misreadings without another read.
+- Do the [cold read](../SKILL.md#tools) with a fresh subagent, fix misreadings and re-ask only the misread items.
 - Show the owner a table of every old CONSTRAINTS rule and its disposition (hard limit, confirmed owner rule with confirmation, merged with destination, proposed removal or dropped with reason).
 
 ## 8. Land

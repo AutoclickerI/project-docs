@@ -129,12 +129,14 @@ def owner_records(transcript_path):
                 if any(driver in str(meta.get("originator", "")).lower() for driver in AGENT_DRIVERS):
                     return
                 cwd = meta.get("cwd")
-            if '"type":"turn_context"' in line[:160]:
+            if '"turn_context"' in line:                   # any spacing or key order; the parse decides
                 try:
-                    cwd = json.loads(line)["payload"].get("cwd", cwd)
+                    rec = json.loads(line)
+                    if rec.get("type") == "turn_context":
+                        cwd = rec["payload"].get("cwd", cwd)
+                        continue
                 except (ValueError, KeyError, TypeError, AttributeError):
                     pass
-                continue
             # Owner records contain one of these keys; the many tool and model records skip the JSON parse.
             if '"human"' not in line and '"answers"' not in line and '"user.' not in line:
                 continue

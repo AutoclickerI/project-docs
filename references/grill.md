@@ -19,6 +19,7 @@ Settle the owner's intent before work starts or turns: a wrong decision costs on
 ## How to ask
 
 - Ask through the question tool, one question per call, never in chat text: an owner away from the screen misses a question in chat. Ask next whichever open decision has its parents settled and changes the most work.
+- Ask a question only when its answer changes current or next work; hold the rest until it would.
 - One decision per question and per option, with your recommended answer and its reason. No self-set date, phase or hold inside any option.
 - Name the plan's weakest premise and what the field calls the problem whenever either changes the answer.
 - For a due decision, quote it with its date and recommend keep, change or drop by today's evidence: drop when its effect is done, no live work uses it, or it follows from G0 and good practice.

@@ -63,7 +63,7 @@ def test_jsonl_preserves_full_text_and_different_same_prefix_messages(tmp_path):
     assert [row['text'] for row in rows] == [first, second]
     assert rows[0] == dict(timestamp='2026-10-26T10:00:00.123456Z', client='codex',
                            project='/repo', text=first, source=f'{source}:2')
-    assert result.stderr.strip() == '2 match(es)'
+    assert result.stderr.strip() == '2 match(es) in 1 Codex transcript(s)'
 
 
 def test_identical_words_in_distinct_sources_and_projects_survive(tmp_path):
@@ -400,3 +400,17 @@ def test_codex_message_takes_the_project_of_its_turn(tmp_path):
         ('before the move', '/home/me'), ('after the move', '/repos/switch')]
     found = run_search(tmp_path, '--project', 'switch', '--format', 'jsonl', '--jobs', '1').stdout
     assert [json.loads(line)['text'] for line in found.splitlines()] == ['after the move']
+
+
+def test_turn_change_is_read_whatever_the_json_spacing_or_key_order(tmp_path):
+    path = codex_session(tmp_path, 'spaced', '/old', [])
+    turn = json.dumps(dict(payload=dict(note='x' * 300, cwd='/new'), timestamp='2026-10-26T10:00:00Z', type='turn_context'))
+    said = json.dumps(codex_user('2026-10-26T10:00:01Z', ('user.text', 'after the move')))
+    path.write_text(path.read_text() + '\n' + turn + '\n' + said)
+    rows = [json.loads(line) for line in run_search(tmp_path, '--format', 'jsonl', '--project', 'new').stdout.splitlines()]
+    assert [(row['text'], row['project']) for row in rows] == [('after the move', '/new')]
+
+
+def test_a_missing_source_is_reported_not_silently_empty(tmp_path):
+    result = run_codex_search(tmp_path / 'absent', 'anything')
+    assert result.stderr.strip() == f"0 match(es) in 0 Codex transcript(s); not found, so not searched: {tmp_path / 'absent'}"

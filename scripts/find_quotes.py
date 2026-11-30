@@ -226,6 +226,12 @@ def main():
         paths += [("claude", path) for path in claude_paths(Path(args.claude_root))]
     if not args.no_codex:
         paths += [("codex", path) for path in codex_paths(Path(args.codex_root))]
+    searched = [f"{sum(r == reader for r, _ in paths)} {reader.capitalize()} transcript(s)"
+                for reader in ("claude", "codex") if not getattr(args, f"no_{reader}")]
+    missing = [root for flag, root in ((args.no_claude, args.claude_root), (args.no_codex, args.codex_root),
+                                       (args.no_hermes, args.hermes_db)) if not flag and not Path(root).exists()]
+    if not args.no_hermes and Path(args.hermes_db).is_file():
+        searched.append("Hermes")
     paths.sort(key=lambda task: -task[1].stat().st_size)        # largest first balances the workers
     tasks = [(reader, str(path), args.project, args.since, args.pattern, flags) for reader, path in paths]
     hits = []
@@ -253,7 +259,8 @@ def main():
                                json.dumps(record["source_provenance"]["sessionKind"], ensure_ascii=False) + "\n")
             print(f"{local_time(ts)}  {tool}  {where}\n  {ex}\n{provenance}  source: {origin}\n")
     limited = args.max and len(hits) > args.max
-    print(f"{len(hits)} match(es){f', last {args.max} shown' if limited else ''}", file=sys.stderr)
+    print(f"{len(hits)} match(es){f', last {args.max} shown' if limited else ''} in {', '.join(searched) or 'nothing'}"
+          + (f"; not found, so not searched: {', '.join(missing)}" if missing else ""), file=sys.stderr)
 
 
 if __name__ == "__main__":

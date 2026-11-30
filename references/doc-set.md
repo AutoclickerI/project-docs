@@ -2,7 +2,7 @@
 
 Every repo gets a root `AGENTS.md` and all seven owner docs under `docs/`. Use `README.md` to describe the project and how to build and run it. Keep domain references under `docs/reference/` and one `FOCUS.md` where each parallel lane works.
 
-Keep each current, necessary fact once in its owning file and link elsewhere. Agents read imperative wording as binding wherever it stands, so write must, never, required or only if only in CONSTRAINTS. Elsewhere write a procedure as a default with its reason (`Default: <how>; <what it prevents> (<receipt>)`), which an agent changes when G0 gains, and a power the owner grants as a grant (`you may <action>`). Use the shortest exact, natural sentences, preferring general rules to case lists and omitting restatements, derivations, incidental history, narration, hedging, boilerplate and facts agents can cheaply recover.
+Keep each current, necessary fact once in its owning file and link elsewhere. State a limit on what agents may do or use only in CONSTRAINTS. Elsewhere write a procedure as a default with its reason (`Default: <how>; <what it prevents> (<receipt>)`), which an agent changes when G0 gains, and a power the owner grants as a grant (`you may <action>`). Use the shortest exact, natural sentences, preferring general rules to case lists and omitting restatements, derivations, incidental history, narration, hedging, boilerplate and facts agents can cheaply recover.
 
 Leave live capacity and usage to measurement. When editing, delete obsolete or completed material that serves no future work. Use plain English, preserve quotes in their original language and use absolute dates (`2026-10-23 15:1x KST`). Cite a receipt for every number or label it a model or estimate.
 

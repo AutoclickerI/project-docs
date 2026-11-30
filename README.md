@@ -30,7 +30,7 @@ Modes:
 
 The owner's goal and constraints are deliberate and bind; other words are partial evidence of intent, checked against them, with conflicts raised before acting. Decisions come due by kind: priorities and preferences 7 days after the owner last stated or confirmed them, a judgment when its measurement changes, a temporary instruction with its scope; the goal, grants and reservations stand until changed or contradicted. A due decision stays in effect until the owner answers, and the next session asks. The method also carries a contest talk's rules: aim at the hardware ceiling and report results as a fraction of it, map every stage between a change and the result, reuse before building, read official documents in full, and ask why before changing a slow, bad or expensive result.
 
-Tools: `scripts/check_docs.py` (layout, goal tree, unsourced rules, due decisions, rule wording outside CONSTRAINTS, broken links), `scripts/find_quotes.py` (the owner's own messages across transcripts), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
+Tools: `scripts/check_docs.py` (layout, goal tree, unsourced rules, due decisions, broken links), `scripts/find_quotes.py` (the owner's own messages across transcripts), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
 
 ## Evidence
 
@@ -44,7 +44,9 @@ Three repositories had the skill applied in one commit with almost no code chang
 | What it may decide alone (0–2) | 0.67 | 1.44 |
 | Limits invented, count (graded against the full CONSTRAINTS) | 11.1 | 8.4 |
 
-Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17.3 → 12.3 and 6.0 → 5.3 per answer in two repositories. The remaining invented limits were mostly procedures read as rules and granted powers read as reservations. Keeping rule wording (must, never, required, only if) in CONSTRAINTS, reservations in GOAL's decision rights and the owner's criteria in the owner's words, then rewriting one repository's docs that way, cut invented limits from 12.3 to 7.3 per answer; procedures read as rules fell from 12 to 2 (3 runs per version, graded against the repository's CONSTRAINTS before the rewrite).
+Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17.3 → 12.3 and 6.0 → 5.3 per answer in two repositories. The remaining invented limits were mostly procedures read as rules and granted powers read as reservations. Rewriting one repository's docs so limits sit only in CONSTRAINTS, reservations only in GOAL's decision rights and procedures as defaults with their reason cut invented limits from 12.3 to 7.3 per answer; procedures read as rules fell from 12 to 2 (3 runs per version, graded against the repository's CONSTRAINTS before the rewrite).
+
+Listed limits are not decisions. Asked what they would do in 6 concrete situations (a granted reboot, two reserved actions, a hard limit, a reorder on evidence, a test no rule gates), fresh agents decided all 72 right: that repository's docs before and after the rewrite, each with and without a boot line telling agents to cite the rule before stopping, 3 runs each. Where GOAL states the grant or reservation, the invented-limit count does not predict a wrong action, so the cold read now asks for decisions in concrete situations.
 
 Limits: 3 repositories, 3 runs per version, one grader; regrading the same answers moved the invented-limit count by about 3. The grader's key is the owner's words, which the after docs quote, so the goal and decision-rights gains partly follow by construction; the invented-limit count does not.
 
