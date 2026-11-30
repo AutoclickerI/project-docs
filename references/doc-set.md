@@ -28,7 +28,6 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 - Update PLAN Levers with each verdict and change priorities through Now.
 - Read the CONSTRAINTS boundary cases and ask <Owner> about unresolved ones.
 - Early in a session, after starting the work that does not depend on them, grill <Owner> about due RULINGS entries (project-docs grill).
-- Before stopping, or asking <Owner>, because an action seems forbidden or reserved, cite the CONSTRAINTS rule or GOAL reservation that says so; without one, proceed.
 - Use the smallest informative step and skip fallbacks and ritual checks.
 - *(graded projects)* Optimize the score as GOAL quotes it and spend the slack under its thresholds.
 - Before building, look for something to reuse; before deliberating, look the answer up or measure it.
