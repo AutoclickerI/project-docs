@@ -5,7 +5,7 @@ Prints each human-typed message, and each answer the owner chose in a question t
 (a regex, case-insensitive by default) with its local time, tool and project, so a ruling can be quoted
 verbatim. Question-tool records retain the agent's question separately from the owner's answer and
 notes; a match in a question is not attributed to the owner. Claude Code and Codex authorship comes from
-hooks/common.py owner_records, which the compaction hook also uses: it reads each record's structure and
+transcripts.owner_records, which lens refresh and review triage also use: it reads each record's structure and
 skips Codex sessions that Claude Code or codex exec drive. Codex .jsonl.zst archives are streamed with zstd;
 their source receipts name the archive and decompressed line. Distinct source files are retained even if an
 archive and plain rollout share a name. Hermes keeps top-level interactive sessions and skips injected notices.
@@ -20,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # The skill is symlinked from ~/.claude/skills and ~/.agents/skills; the resolved path is the harness repo.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
-from common import (answered_questions, answers_text, owner_records, question_answers, session_meta,
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from transcripts import (answered_questions, answers_text, owner_records, question_answers, session_meta,
                     transcript_lines, utc_instant)  # noqa: E402
 
 HERMES_SOURCES = ("tui", "telegram", "local", "cli")       # sessions the owner types into

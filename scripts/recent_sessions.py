@@ -10,8 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'hooks'))
-from common import AGENT_DRIVERS, answered_questions, answers_text, owner_text, question_answers, utc_instant  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from transcripts import AGENT_DRIVERS, answered_questions, answers_text, owner_text, question_answers, utc_instant  # noqa: E402
 from find_quotes import codex_question_answers  # noqa: E402
 
 AUTO_RESUME = re.compile(r'continue your work \[auto-resume after [^\n]+\]')

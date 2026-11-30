@@ -323,21 +323,19 @@ def test_codex_subagent_copies_of_parent_messages_are_not_new_messages(tmp_path)
     assert [(row['timestamp'], row['source']) for row in rows] == [('2026-10-22T06:32:23.411Z', f'{parent}:2')]
 
 
-def test_symlinked_skill_imports_the_harness_definition_and_fails_without_it(tmp_path):
-    """~/.claude/skills and ~/.agents/skills link to the skill; the owner definition is in the linked repo."""
+def test_the_skill_runs_alone_and_through_a_symlink(tmp_path):
+    """The skill is published on its own and linked into ~/.claude/skills and ~/.agents/skills: either way it needs
+    nothing outside its folder."""
+    transcript(tmp_path / 'codex', 'one', '/repo', [('2026-10-26T10:00:00Z', 'owner words')])
+    copy = tmp_path / 'copy' / 'project-docs'
+    shutil.copytree(SCRIPT.parents[1], copy, ignore=shutil.ignore_patterns('__pycache__', '.pytest_cache'))
     linked = tmp_path / 'skills' / 'project-docs'
     linked.parent.mkdir()
     linked.symlink_to(SCRIPT.parents[1])
-    transcript(tmp_path / 'codex', 'one', '/repo', [('2026-10-26T10:00:00Z', 'owner words')])
-    result = subprocess.run([sys.executable, str(linked / 'scripts/find_quotes.py'), 'owner', '--codex-root',
-                             str(tmp_path / 'codex'), '--no-claude', '--no-hermes'], capture_output=True, text=True)
-    assert result.returncode == 0 and 'owner words' in result.stdout
-    copy = tmp_path / 'copy' / 'skills' / 'project-docs' / 'scripts' / 'find_quotes.py'
-    copy.parent.mkdir(parents=True)
-    copy.write_text(SCRIPT.read_text())
-    result = subprocess.run([sys.executable, str(copy), 'owner', '--no-claude', '--no-hermes', '--codex-root',
-                             str(tmp_path / 'codex')], capture_output=True, text=True)
-    assert result.returncode and "No module named 'common'" in result.stderr
+    for root in (copy, linked):
+        result = subprocess.run([sys.executable, str(root / 'scripts/find_quotes.py'), 'owner', '--codex-root',
+                                 str(tmp_path / 'codex'), '--no-claude', '--no-hermes'], capture_output=True, text=True)
+        assert result.returncode == 0 and 'owner words' in result.stdout, result.stderr
 
 
 def archive(path, keep_plain=False):

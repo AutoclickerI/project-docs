@@ -14,8 +14,8 @@ from contextlib import closing
 from pathlib import Path
 
 # The skill is symlinked from ~/.claude/skills and ~/.agents/skills; the resolved path is the harness repo.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'hooks'))
-from common import transcript_lines  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from transcripts import transcript_lines  # noqa: E402
 
 
 PROVENANCE = ('origin', 'originator', 'promptSource', 'isSidechain', 'uuid',
