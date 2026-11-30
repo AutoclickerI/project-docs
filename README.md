@@ -44,7 +44,7 @@ Three repositories had the skill applied in one commit with almost no code chang
 | What it may decide alone (0–2) | 0.67 | 1.44 |
 | Limits invented, count (graded against the full CONSTRAINTS) | 11.1 | 8.4 |
 
-Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17.3 → 12.3 and 6.0 → 5.3 per answer in two repositories. The remaining invented limits are mostly procedures read as rules and granted powers read as reservations; the next revision, under test, keeps rule wording in CONSTRAINTS and reservations in GOAL to target them.
+Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17.3 → 12.3 and 6.0 → 5.3 per answer in two repositories. The remaining invented limits were mostly procedures read as rules and granted powers read as reservations. Keeping rule wording (must, never, required, only if) in CONSTRAINTS, reservations in GOAL's decision rights and the owner's criteria in the owner's words, then rewriting one repository's docs that way, cut invented limits from 12.3 to 7.3 per answer; procedures read as rules fell from 12 to 2 (3 runs per version, graded against the repository's CONSTRAINTS before the rewrite).
 
 Limits: 3 repositories, 3 runs per version, one grader; regrading the same answers moved the invented-limit count by about 3. The grader's key is the owner's words, which the after docs quote, so the goal and decision-rights gains partly follow by construction; the invented-limit count does not.
 

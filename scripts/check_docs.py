@@ -363,6 +363,46 @@ def check_expired(repo, rep, max_age, today):
                 f"({', '.join(expired[:8])}{more}); grill the owner about them")
 
 
+RULE_WORDS = re.compile(r"\b(must|never|do not|don't|required to|is required|are required|forbidden|may not|not allowed|only if|only when)\b", re.I)
+
+
+def prose_lines(body):
+    """(line_no, text) outside code fences, quotes and inline code."""
+    fence = False
+    for no, line in enumerate(body.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        if fence or line.lstrip().startswith(">"):
+            continue
+        yield no, re.sub(r"`[^`]*`", "", line)
+
+
+def check_rule_wording(repo, rep, owner, files):
+    """Agents read imperative wording as binding wherever it stands: rule words belong only in CONSTRAINTS, and
+    reservations for the owner only in GOAL's decision rights."""
+    reserve = re.compile(rf"\b(ask (the owner|{re.escape(owner)})|approval|{re.escape(owner)}['’]s (ok|approval|consent))\b", re.I) \
+        if owner else re.compile(r"\b(ask the owner|approval)\b", re.I)
+    rules, reserved = [], []
+    for path, body in files.items():
+        if path.name in ("CONSTRAINTS.md", "RULINGS.md"):
+            continue
+        goal = path.name == "GOAL.md"
+        rights = section(body, "Decision rights") or "" if goal else ""
+        for no, line in prose_lines(body):
+            where = f"{path.relative_to(repo)}:{no}"
+            if RULE_WORDS.search(line):
+                rules.append(where)
+            if reserve.search(line) and not (goal and line.strip() and line.strip() in rights):
+                reserved.append(where)
+    if rules:
+        rep.add("WARN", "wording", f"{len(rules)} line(s) with rule wording outside CONSTRAINTS, e.g. {', '.join(rules[:4])}; "
+                "move a sourced limit to CONSTRAINTS, otherwise write a default with its reason")
+    if reserved:
+        rep.add("WARN", "wording", f"{len(reserved)} line(s) reserve decisions outside GOAL's decision rights, e.g. "
+                f"{', '.join(reserved[:4])}; reserve there or write the power as a grant")
+
+
 def check_attributions(repo, rep, owner, files):
     if not owner:
         return
@@ -555,6 +595,7 @@ def main():
     check_rulings(repo, rep, files)
     check_expired(repo, rep, args.max_age, dt.date.today())
     check_attributions(repo, rep, owner, files)
+    check_rule_wording(repo, rep, owner, files)
     check_links(repo, rep, files)
     check_restated(repo, rep, files)
     check_boot_repeats(repo, rep)

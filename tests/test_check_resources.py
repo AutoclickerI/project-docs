@@ -290,3 +290,12 @@ def test_a_link_to_rulings_is_not_an_attribution(repo, monkeypatch, capsys):
                       "- Ada wanted the fixtures green.\n")
     _, out = run_checker(repo, monkeypatch, capsys)
     assert "1 line(s) attribute words to Ada" in out
+
+
+def test_rule_wording_and_reservations_outside_their_homes(repo, monkeypatch, capsys):
+    (repo / "docs/FINDINGS.md").write_text("# Findings\n## Closed recipes\nNone.\n## Failures\nNone.\n"
+                                         "- Runs must snapshot counters.\n> the owner said never\n`must` in code\n"
+                                         "- Ask Ada before a reboot.\n")
+    _, out = run_checker(repo, monkeypatch, capsys)
+    assert "1 line(s) with rule wording outside CONSTRAINTS, e.g. docs/FINDINGS.md:6" in out
+    assert "1 line(s) reserve decisions outside GOAL's decision rights, e.g. docs/FINDINGS.md:9" in out
