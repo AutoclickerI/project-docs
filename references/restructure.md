@@ -43,7 +43,7 @@ Use the [grill](grill.md) for unresolved questions, including uncertain hard-lim
 - Use the [skeletons](doc-set.md#skeletons). Move retained facts and preserve receipt paths and commit IDs verbatim. Use `git mv` for root owner docs and move domain references to `docs/reference/`.
 - Salvage durable facts before deleting superseded or completed material, including old history files. In the report, name the last commit from which `git show <sha>:<file>` recovers it.
 - Fold `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` into AGENTS.md or their owning docs, then delete them. Put the start link at the top of AGENTS.md.
-- Fix inbound links, parsers and briefs in the same change. Remove stubs and aliases. List all outside consumer files, including agent memory and global instructions, in environment.md's Consumers. Replace restated rules with links and prune duplicate rules from memory while keeping operating facts. Back up unversioned files temporarily before editing.
+- Fix inbound links, parsers and briefs in the same change. Remove stubs and aliases. List all outside consumer files, including agent memory and global instructions, in environment.md's Consumers. Replace restated rules with links and prune duplicate rules from memory while keeping operating facts. Move a fact or owner preference that other clients need out of one client's private memory into its owning doc: an agent reads only what its own client loads. Back up unversioned files temporarily before editing.
 - Report any enforcement that gives no message at the point of use.
 
 ## 7. Validate
