@@ -10,6 +10,7 @@ Settle the owner's intent before work starts or turns: a wrong decision costs on
 
 ## Before asking
 
+- Delete due entries that are stale or superseded, or whose effect is done, and ask only about the rest.
 - Look up every fact yourself in files, code, data, transcripts and the web. Ask only for intent, trade-offs and authority only the owner can supply.
 - Set up the environment and inventory usable resources, access, quotas, capacity and idle resources. Search the web for the baseline and published state of the art for G0's metric.
 - Read each external rule in full at its source. List prohibitions and open boundary cases under the widest defensible reading.
