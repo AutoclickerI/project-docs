@@ -1,0 +1,42 @@
+---
+name: project-docs
+description: Set up, restructure or maintain docs around a repository's one goal. Use it when a project starts, docs drift or bloat, agents misread intent, invent limits or work conservatively, or the owner steers the goal, priorities or limits.
+metadata:
+  short-description: Keep project docs aligned with the owner's goal
+---
+
+# Project docs
+
+A fresh agent knows only what the repo's docs tell it, so the docs carry the project's one goal and what serves it, each fact once, and nothing kept for history.
+
+## Principles
+
+1. Keep the repo at the current state of its one goal (G0), with methods and direction open to revision. Every retained plan item, rule, reference and result must serve G0 through a subgoal. [Define the goal tree.](references/doc-set.md#docsgoalmd)
+2. Hard limits outrank G0, which outranks owner rules. Pursue G0 by any means the rules allow. Never invent limits. [Source and interpret limits.](references/doc-set.md#docsconstraintsmd)
+3. Treat the owner's words as evidence of intent, and intent changes. Newer words replace older ones: apply them across the docs in the same change and delete the older entry; ask only when a change may be unintended. A decision expires 7 days after the owner last stated or confirmed it, binds until answered, and is asked again in the [grill](references/grill.md). If the owner's words undermine the work or conflict with G0, tell the owner first, with evidence and your proposed action. Carry out one-time instructions. [Record standing decisions.](references/doc-set.md#docsrulingsmd)
+4. Start at root `AGENTS.md` and [PLAN Now](references/doc-set.md#docsplanmd). Reread Now after compaction. Reorder on evidence. Explicit holds and outside commitments stand until the owner lifts them.
+5. Aim at the ceiling: the binding resource at full use on the work the score needs, from datasheet peaks and that work alone, never from the current design or the leader. Report each result as a fraction of it and work on the largest gap. Where an external grader scores the result (a contest, course or leaderboard), optimize the score as written: quote its formula and each term's shape, spend the slack under each threshold, and treat what it does not count as no target. [Write the score and ceiling.](references/doc-set.md#docsgoalmd)
+6. Widen the design space before ranking levers. Map every stage between a change and the score, not only the obvious one. Reuse what exists (official stack, open source, papers) before building. Read the official rules and documents in full and record each limit with its value and current use. Settle by lookup or a cheap measurement any question that has an answer instead of deliberating it.
+7. Rank levers by their potential to close the gap and the cost of an informative test. Test coarse to fine at the cheapest fidelity the next step confirms. When a result is slow, bad or expensive, find why before changing it. Freeze decisions before production. Close only the recipe tested after a fresh claim review verifies the implementation expresses the idea.
+8. Keep current facts where they belong and link to them. Keep history only while it prevents a repeat or informs a pending decision. [Use the doc set.](references/doc-set.md)
+
+## Modes
+
+- **grill.** When a project starts or turns, the owner asks to be grilled, or decisions expired, follow the [grill](references/grill.md) until no decision is open.
+- **init.** When the docs are absent, grill until G0, its target, the subgoals and open boundary cases are clear, then write the [doc set](references/doc-set.md).
+- **restructure.** Follow the [restructure workflow](references/restructure.md). Any doc may move, merge, be created or be deleted. Preserve hard limits and the words behind standing decisions.
+- **ruling.** Weigh the owner's words, update the owning file in the same change and record a standing decision in RULINGS. If intent is unclear, give your one-line reading and ask.
+- **review.** Record each outside finding once where the project routes reviews. Verify its state from code (done, in flight, parked, closed or untracked). Start work only if it changes a critical-chain step.
+
+Run independent parts in parallel on available agents (as the owner's global instructions order them). Keep the boot path, owner questions and final check in the main session.
+
+## Tools
+
+- `python3 scripts/check_docs.py <repo> [--owner NAME]` reports possible doc defects. Use it on demand.
+- `python3 scripts/find_quotes.py PATTERN [--project SUBSTR] [--since YYYY-MM-DD]` finds owner messages in Claude Code, Codex and Hermes transcripts.
+- `python3 scripts/recent_sessions.py --project PATH` lists recent Claude and Codex sessions.
+- `python3 scripts/session_context.py PATH:LINE` shows the transcript around a quote.
+- `python3 scripts/artifact_status.py REPO PATH...` reports whether files are present, tracked and current.
+- **Cold read.** Once after init or restructure, give a fresh agent only the repo. Ask for G0, its ceiling and the current fraction of it, where a grader scores it, the score's terms and slack, ranked subgoals, hard limits, the critical chain and blocker, and what it may decide alone. Fix every misreading in the docs.
+
+Briefly report changes by file, deletions and decisions the owner must make.

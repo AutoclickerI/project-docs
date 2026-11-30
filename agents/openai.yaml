@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Docs"
+  short_description: "Docs aligned with the project goal"
+  default_prompt: "Use $project-docs to restructure this repo's docs."

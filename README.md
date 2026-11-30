@@ -1,0 +1,70 @@
+# project-docs
+
+A skill for Codex and Claude Code that keeps a research repository's docs aligned with its owner's one goal, so a fresh agent that knows only the repository works toward what the owner actually wants. Written for long CS, ML and hardware (RTL/FPGA) research projects run by several coding agents; nothing in it depends on one project.
+
+[한국어 요약](#한국어-요약) · [Evidence](#evidence) · [Install](#install) · [Review wanted](#review-wanted)
+
+## Why
+
+A new agent reads the repository, not the conversations behind it. When the docs blur the goal or keep old rules, agents misread the goal, obey limits nobody set, treat powers the owner granted as needing approval, and follow decisions the owner has since changed.
+
+## What it does
+
+Every repository gets one boot file and seven owner docs, each fact in one place:
+
+| File | Holds |
+|---|---|
+| `AGENTS.md` | The boot file: what the repo is, its goal (G0), where to start. Only CONSTRAINTS binds; everything else is a default. |
+| `docs/GOAL.md` | G0, its target set at the physical ceiling (the binding resource at full use), ranked subgoals, decision rights |
+| `docs/CONSTRAINTS.md` | The only binding limits, each quoting its source |
+| `docs/RULINGS.md` | The owner's decisions in their own words, with source and date |
+| `docs/PLAN.md` | The current order, critical chain, blocker and levers |
+| `docs/FINDINGS.md`, `docs/SOTA.md`, `docs/RESOURCES.md` | Measured facts with receipts, prior work and baselines, allowances |
+
+Modes:
+
+- **grill**: before work starts or turns, the agent looks up facts itself and asks the owner only about intent, one question at a time through the question tool, each with a recommended answer.
+- **init**: grill, then write the doc set.
+- **restructure**: rewrite existing docs around G0; recover the owner's words from Claude Code, Codex and Hermes transcripts; drop limits nobody can source.
+- **ruling**: record a decision; newer words replace older ones across the docs.
+
+Decisions expire 7 days after the owner last stated or confirmed them; they keep binding until answered, and the next session asks again. The method also carries a contest talk's rules: aim at the hardware ceiling and report results as a fraction of it, map every stage between a change and the result, reuse before building, read official documents in full, and ask why before changing a slow, bad or expensive result.
+
+Tools: `scripts/check_docs.py` (layout, goal tree, unsourced or expired rules, rule wording outside CONSTRAINTS, broken links), `scripts/find_quotes.py` (the owner's own messages across transcripts), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
+
+## Evidence
+
+Three repositories had the skill applied in one commit with almost no code change. For each, fresh `gpt-6.2-sol` Codex agents with no memory read the docs just before and just after (3 runs each) and answered the cold-read questions; another Codex agent, blind to the version, graded them against the owner's recorded words.
+
+| Per answer | Before | After |
+|---|---|---|
+| Goal (0–2) | 1.67 | 2.00 |
+| Priorities and next step (0–2) | 1.44 | 1.67 |
+| Binding limits named (0–2) | 1.00 | 1.22 |
+| What it may decide alone (0–2) | 0.67 | 1.44 |
+| Limits invented, count (graded against the full CONSTRAINTS) | 11.1 | 8.4 |
+
+Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17.3 → 12.3 and 6.0 → 5.3 per answer in two repositories. The remaining invented limits are mostly procedures read as rules and granted powers read as reservations; the next revision, under test, keeps rule wording in CONSTRAINTS and reservations in GOAL to target them.
+
+Limits: 3 repositories, 3 runs per version, one grader; regrading the same answers moved the invented-limit count by about 3. The grader's key is the owner's words, which the after docs quote, so the goal and decision-rights gains partly follow by construction; the invented-limit count does not.
+
+## Install
+
+```sh
+git clone https://github.com/AutoclickerI/project-docs ~/.agents/skills/project-docs   # Codex
+ln -s ~/.agents/skills/project-docs ~/.claude/skills/project-docs                    # Claude Code
+```
+
+Then, in a repository: `$project-docs restructure this repo` (Codex) or `/project-docs` (Claude Code). For a new project, ask it to grill you. Tests: `python3 -m pytest -q tests`.
+
+## Review wanted
+
+Open an issue with what an agent misread after using the skill, a rule that blocked good work, or a domain (CS, ML, RTL or other) where the doc set fits badly. A failing cold read, with the question and the answer, is the most useful report.
+
+## 한국어 요약
+
+Codex와 Claude Code가 함께 쓰는 연구 저장소 문서 스킬입니다. 새 에이전트는 대화가 아니라 저장소 문서만 읽고 일하므로, 문서가 목표를 흐리거나 오래된 규칙을 남기면 목표를 잘못 읽고 시키지 않은 제약을 지킵니다. 이 스킬은 목표·제약·결정 원문·계획을 정해진 문서에 한 번씩만 적고, 시작할 때 질문으로 의도를 확정하며, 7일 지난 결정은 다시 묻습니다. 적용 전·후 비교에서 새 Codex 에이전트의 목표 이해(1.67→2.00)와 스스로 결정할 범위 이해(0.67→1.44)가 올랐습니다. CS·ML·하드웨어 연구에 맞춰 썼지만 특정 프로젝트에 묶이지 않습니다. 개선 의견은 이슈로 남겨 주세요.
+
+## License
+
+MIT
