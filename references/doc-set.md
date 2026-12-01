@@ -137,7 +137,7 @@ In `Match`, give a regex for a dropped rule's typical wording. The checker scans
 
 ### docs/PLAN.md
 
-Now is the current order: the first section and sole source for the order, chain and work in flight. It binds nothing; change it on evidence and say why. Apply owner changes to priority, scope or stops in the same turn. List in-flight lanes whose result can change the next chain decision and park others with their SHA. Start independent work immediately, prioritize the bottleneck and run off-chain work that serves G0 if it takes nothing the chain needs. Let deadlines order work. Skip self-imposed dates, phases, batches and waits.
+Now is the current order: the first section and sole source for the order, chain and work in flight. It binds nothing; change it on evidence and say why. Apply owner changes to priority, scope or stops in the same turn. List in-flight lanes whose result can change the next chain decision and park others with their SHA. Start independent work immediately, prioritize the bottleneck and run off-chain work that serves G0 if it takes nothing the chain needs. Let deadlines order work. Skip self-imposed dates, phases, batches and waits. Now also keeps the loop from a change to its verified result, each step with its measured time (build, compile or synthesis, deploy, run, scoring, required gates and reviews, queues); the largest step's cut is chain work with an owner, not side work.
 
 Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park production runs behind any named decision that could invalidate them. States are `active` and `next` (optionally with `: <detail>`), or `parked: <named blocker>`. Resume when the blocker clears and quote owner holds until lifted. Delete finished rows and route results to SOTA or FINDINGS. Update PLAN when decisions or states change. Put measurements, including loop times, in FINDINGS when the lane ends.
 
@@ -148,6 +148,7 @@ Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park
 Current order. Updated <date time>. Read after every compaction.
 - **Order** (<Owner>, R-<id>): 1. <...>; 2. <...>.
 - **Chain** (score <n of m>): <step> → <step> → <result>, blocked at <step> by <measured cause>. Give verdicts needed, measured time per verdict and earliest finish with all startable work in parallel.
+- **Loop** (per verified change): <step> <time> → <step> <time> → … = <total>; largest <step> (<share>), cut by <lever> (<who>).
 - **In flight**: <lane> can change <next chain decision>.
 - **Parked**: <item> (<SHA>) resumes when <condition>.
 
