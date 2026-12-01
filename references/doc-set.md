@@ -25,6 +25,7 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 ## Practice
 
 - Follow PLAN Now, fix its bottleneck first and reuse caches and lane outputs from the environment doc.
+- *(no global file)* Record each request from <Owner> as a PLAN row with its check before acting on it; before ending a turn, start the next open row.
 - Update PLAN Levers with each verdict and change priorities through Now.
 - Read the CONSTRAINTS boundary cases and ask <Owner> about unresolved ones.
 - Early in a session, after starting the work that does not depend on them, grill <Owner> about due RULINGS entries (project-docs grill).
@@ -139,7 +140,7 @@ In `Match`, give a regex for a dropped rule's typical wording. The checker scans
 
 Now is the current order: the first section and sole source for the order, chain and work in flight. It binds nothing; change it on evidence and say why. Apply owner changes to priority, scope or stops in the same turn. List in-flight lanes whose result can change the next chain decision and park others with their SHA. Start independent work immediately, prioritize the bottleneck and run off-chain work that serves G0 if it takes nothing the chain needs. Let deadlines order work. Skip self-imposed dates, phases, batches and waits. Now also keeps the loop from a change to its verified result, each step with its measured time (build, compile or synthesis, deploy, run, scoring, required gates and reviews, queues); the largest step's cut is chain work with an owner, not side work.
 
-Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park production runs behind any named decision that could invalidate them. States are `active` and `next` (optionally with `: <detail>`), or `parked: <named blocker>`. Resume when the blocker clears and quote owner holds until lifted. Delete finished rows and route results to SOTA or FINDINGS. Update PLAN when decisions or states change. Put measurements, including loop times, in FINDINGS when the lane ends.
+Name each row's lever in Work. Use the project's own coarse-to-fine stages. Park production runs behind any named decision that could invalidate them. States are `active` and `next` (optionally with `: <detail>`), or `parked: <named blocker>`. Resume when the blocker clears and quote owner holds until lifted. Ranked work is the todo list, which outlives the session's context. Record each owner request as a row with its check in the turn it arrives, before acting on it, unless it is a question or done within a few steps; rerank, and queue work the current item does not need behind it unless it outranks it. A check is the current default: change it in the row on evidence, never skip it silently. Before ending a turn, start the next open row; end only when every open row waits on the owner, a running job or another row. Delete finished rows and route results to SOTA or FINDINGS. Update PLAN when decisions or states change. Put measurements, including loop times, in FINDINGS when the lane ends.
 
 ```markdown
 # Plan
@@ -160,7 +161,7 @@ Current order. Updated <date time>. Read after every compaction.
 ## Ranked work
 | Rank | Id | Serves | Work | Done when | Who | State |
 |---|---|---|---|---|---|---|
-| 1 | P1 | G1 | <...> | <...> | <...> | active |
+| 1 | P1 | G1 | <...> | <observable result and the check that shows it> | <...> | active |
 | 2 | P2 | G2 | <...> | <...> | <...> | parked: implementation suspect (<what is unverified>) |
 | 3 | P3 | G1 | <...> | <...> | <...> | parked: hold by <Owner> "<their words>" <date> |
 | 4 | P4 | G1 | <...> | <...> | <...> | parked: waits for <lever> (<why it cannot move the gap first>) |
