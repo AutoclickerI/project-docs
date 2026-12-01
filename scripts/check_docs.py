@@ -483,14 +483,37 @@ def check_consumers(repo, rep, files):
         rep.add("WARN", "consumers", f"... {len(back) - 10} more restated dropped rules")
 
 
+def anchors(text):
+    """GitHub's heading slugs (lowercase, punctuation dropped, spaces to hyphens, repeats numbered) plus HTML ids."""
+    seen, out, fence = defaultdict(int), set(re.findall(r"""<a\s+(?:id|name)=["']([^"']+)["']""", text)), False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+        m = None if fence else re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m:
+            title = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1))
+            slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+            out.add(slug if not seen[slug] else f"{slug}-{seen[slug]}")
+            seen[slug] += 1
+    return out
+
+
 def check_links(repo, rep, files):
+    cache = {}
     for path, body in files.items():
         for no, line in enumerate(body.splitlines(), 1):
             for target in LINK.findall(line):
-                if re.match(r"[a-z]+:", target) or target.startswith("#"):
+                if re.match(r"[a-z]+:", target):
                     continue
-                if not (path.parent / target.split("#")[0]).exists():
+                file, _, frag = target.partition("#")
+                dest = path.parent / file if file else path
+                if not dest.exists():
                     rep.add("ERROR", "links", f"{path.relative_to(repo)}:{no} links to missing {target}")
+                elif frag and dest.suffix == ".md":
+                    if dest not in cache:
+                        cache[dest] = anchors(read(dest))
+                    if frag.lower() not in cache[dest]:
+                        rep.add("ERROR", "links", f"{path.relative_to(repo)}:{no} links to missing heading {target}")
 
 
 def sentences(text, minimum=60):

@@ -209,9 +209,10 @@ def test_plan_without_a_now_block_warns(repo, monkeypatch, capsys):
     plan = repo / "docs/PLAN.md"
     plan.write_text(plan.read_text().replace("## Now\n- **Order**: 1. the checker.\n- **In flight**: the checker.\n", ""))
     status, output = run_checker(repo, monkeypatch, capsys)
-    assert status == 0
+    assert status == 1
     assert "docs/PLAN.md has no '## Now' block" in output
-    assert "summary: 0 error(s), 1 warning(s)" in output
+    assert "AGENTS.md:3 links to missing heading docs/PLAN.md#now" in output
+    assert "summary: 1 error(s), 1 warning(s)" in output
 
 
 def test_now_block_is_first_and_linked_from_agents(repo, monkeypatch, capsys):
@@ -343,3 +344,14 @@ def test_a_link_to_rulings_is_not_an_attribution(repo, monkeypatch, capsys):
                       "- Ada wanted the fixtures green.\n")
     _, out = run_checker(repo, monkeypatch, capsys)
     assert "1 line(s) attribute words to Ada" in out
+
+
+def test_link_to_a_missing_heading_fails(repo, monkeypatch, capsys):
+    (repo / "docs/RULINGS.md").write_text("# Rulings\n\n## R-20261201-1 — 2026-12-01 11:48 KST — author list\n\n## Notes\n\n## Notes\n")
+    goal = repo / "docs/GOAL.md"
+    goal.write_text(goal.read_text() + "\n[short](RULINGS.md#r-20261201-1) · [full](RULINGS.md#r-20261201-1--2026-12-01-1148-kst--author-list)"
+                    " · [repeat](RULINGS.md#notes-1) · [self](#target)\n")
+    status, output = run_checker(repo, monkeypatch, capsys)
+    assert status == 1
+    assert "links to missing heading RULINGS.md#r-20261201-1\n" in output + "\n"
+    assert output.count("missing heading") == 1
