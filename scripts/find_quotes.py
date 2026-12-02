@@ -8,8 +8,12 @@ notes; a match in a question is not attributed to the owner. Claude Code and Cod
 transcripts.owner_records, which lens refresh and review triage also use: it reads each record's structure and
 skips Codex sessions that Claude Code or codex exec drive. Codex .jsonl.zst archives are streamed with zstd;
 their source receipts name the archive and decompressed line. Distinct source files are retained even if an
-archive and plain rollout share a name. A Codex message's project is the working directory of its turn. Transcript
-files are scanned in parallel (--jobs). Hermes keeps top-level interactive sessions and skips injected notices.
+archive and plain rollout share a name. A Codex message's project is the working directory of its turn. Hermes
+keeps top-level interactive sessions and skips injected notices.
+
+Unfiltered owner records are cached in $XDG_CACHE_HOME/project-docs/owner-messages.sqlite (default
+~/.cache/project-docs/owner-messages.sqlite, override with --cache). The cache is private, derived data
+and safe to delete. New and changed transcript files are read in parallel (--jobs).
 """
 import argparse
 import json
@@ -18,8 +22,8 @@ import re
 import sqlite3
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import closing, nullcontext
 from datetime import datetime, timezone
-from functools import lru_cache
 from pathlib import Path
 
 # The skill is symlinked from ~/.claude/skills and ~/.agents/skills; the resolved path is the harness repo.
@@ -31,6 +35,8 @@ HERMES_SOURCES = ("tui", "telegram", "local", "cli")       # sessions the owner 
 OUT_OF_BAND = re.compile(r"^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*(.*?)\s*\[/OUT-OF-BAND USER MESSAGE\]\s*$", re.S)
 CODEX_REPLY = re.compile(r"<send_user_message_question_reply>\s*(.*?)\s*</send_user_message_question_reply>", re.S)
 FIELDS = ("timestamp", "client", "project", "text", "source")
+CACHE_VERSION = 1
+CACHE_APP_ID = 0x50445143
 
 
 def local_time(ts):
@@ -90,25 +96,9 @@ def codex_paths(root):
     return sorted([*root.glob("**/rollout-*.jsonl"), *root.glob("**/rollout-*.jsonl.zst")])
 
 
-def claude_messages(root, project, since):
-    for path in claude_paths(root):
-        yield from claude_file(path, project, since)
-
-
-def codex_messages(root, project, since):
-    for path in codex_paths(root):
-        yield from codex_file(path, project, since)
-
-
-def claude_file(path, project, since):
-    dir_match = project is None or project.lower() in path.parent.name.lower()
+def claude_file(path):
     for no, rec, text in owner_records(path):
-        ts = rec.get("timestamp", "")
-        if before_since(ts, since):
-            continue
-        if project and not dir_match and project.lower() not in str(rec.get("cwd", "")).lower():
-            continue
-        record = dict(timestamp=ts, client="claude", project=rec.get("cwd") or path.parent.name,
+        record = dict(timestamp=rec.get("timestamp", ""), client="claude", project=rec.get("cwd") or path.parent.name,
                       text=text, source=f"{path}:{no}")
         # Preserve recorded session context as evidence, without changing owner_records selection.
         if "sessionKind" in rec:
@@ -116,79 +106,169 @@ def claude_file(path, project, since):
         answered = answered_questions(rec)
         if answered is not None:
             record["question_answers"] = question_answers(answered)
-        yield record
+        yield str(rec.get("cwd", "")), record
 
 
-def codex_file(path, project, since):
+def codex_file(path):
     for no, rec, text in owner_records(path):       # none in a session another agent drives
         # A subagent thread opens with copies of its parent's messages, stamped with the fork time.
         if (rec.get("metadata") or {}).get("inherited_user_message"):
             continue
-        ts = rec.get("timestamp", "")
-        if before_since(ts, since):
-            continue
-        if project and project.lower() not in str(rec.get("cwd", "")).lower():
-            continue
-        record = dict(timestamp=ts, client="codex", project=rec.get("cwd", path.name), text=text,
+        record = dict(timestamp=rec.get("timestamp", ""), client="codex", project=rec.get("cwd", path.name), text=text,
                       source=f"{path}:{no}")
         pairs = codex_question_answers(text, record["source"])
         if pairs is not None:
             record["question_answers"] = pairs
             record["text"] = answers_text(pairs)
-        yield record
-
-
-@lru_cache(maxsize=None)
-def compiled(pattern, flags):
-    return re.compile(pattern, flags)
-
-
-def matching(records, rx):
-    """The records whose text matches, each with where the match falls if it answers a question tool."""
-    for record in records:
-        if rx.search(record["text"]):
-            if "question_answers" in record:
-                record["match_locations"] = answer_matches(record["question_answers"], rx)
-            yield record
-
-
-def file_hits(task):
-    reader, path, project, since, pattern, flags = task
-    return list(matching(READERS[reader](Path(path), project, since), compiled(pattern, flags)))
+        yield str(rec.get("cwd", "")), record
 
 
 READERS = dict(claude=claude_file, codex=codex_file)
 
 
-def hermes_messages(db_path, project, since):
-    """Owner messages in Hermes: user rows of top-level interactive sessions, one per text per session
-    (compaction re-inserts copies), with out-of-band messages unwrapped and injected notices skipped."""
-    if not Path(db_path).is_file():
-        return
-    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    since_ts = datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp() if since else 0
-    marks = ",".join("?" * len(HERMES_SOURCES))
-    rows = db.execute(
-        f"""SELECT timestamp, source, cwd, content, session_id, id FROM (
-                SELECT m.timestamp, s.source, s.cwd, m.content, m.session_id, m.id,
-                       ROW_NUMBER() OVER (PARTITION BY m.session_id, m.content ORDER BY m.timestamp, m.id) AS rn
-                FROM sessions s JOIN messages m ON m.session_id = s.id
-                WHERE s.parent_session_id IS NULL AND s.source IN ({marks}) AND m.role = 'user'
-                  AND m._compressed_summary = 0 AND m.timestamp >= ?
-            ) WHERE rn = 1""", (*HERMES_SOURCES, since_ts))
-    for ts, source, cwd, text, sid, mid in rows:
-        text = text or ""
+def hermes_session(db, sid, source, cwd):
+    seen = set()
+    for mid, ts, text in db.execute(
+            """SELECT id, timestamp, content FROM messages
+               WHERE session_id = ? AND role = 'user' AND _compressed_summary = 0
+               ORDER BY timestamp, id""", (sid,)):
+        if not text or text in seen:
+            continue
+        # Compaction re-inserts copies. Keep the first raw text before unwrapping or applying a date filter.
+        seen.add(text)
         m = OUT_OF_BAND.match(text)
         if m:
             text = m.group(1)
         elif text.lstrip().startswith(("[", "<")):
             continue
-        if project and project.lower() not in str(cwd or "").lower():
-            continue
         if text.strip():
-            yield dict(timestamp=datetime.fromtimestamp(ts).astimezone().isoformat(), client=f"hermes/{source}",
-                       project=cwd or "?", text=text, source=f"{db_path} session {sid} message {mid}")
-    db.close()
+            yield str(cwd or ""), dict(timestamp=ts, client=f"hermes/{source}", project=cwd or "?",
+                                       text=text, source=f"session {sid} message {mid}")
+
+
+def init_cache(db):
+    app_id, = db.execute("PRAGMA application_id").fetchone()
+    version, = db.execute("PRAGMA user_version").fetchone()
+    if app_id == CACHE_APP_ID and version == CACHE_VERSION:
+        return
+    if app_id != CACHE_APP_ID and db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone():
+        raise ValueError("--cache must name an owner-message cache or a new file")
+    # Keep the rebuild in the caller's transaction, including the version change.
+    db.execute("DROP TABLE IF EXISTS records")
+    db.execute("DROP TABLE IF EXISTS inputs")
+    db.execute("""CREATE TABLE inputs (
+                    id INTEGER PRIMARY KEY, client TEXT, root TEXT, name TEXT, stamp TEXT,
+                    UNIQUE (client, root, name))""")
+    db.execute("""CREATE TABLE records (
+                    input INTEGER REFERENCES inputs(id) ON DELETE CASCADE,
+                    timestamp, cwd TEXT, text TEXT, metadata TEXT)""")
+    db.execute("CREATE INDEX records_input ON records(input)")
+    db.execute(f"PRAGMA application_id = {CACHE_APP_ID}")
+    db.execute(f"PRAGMA user_version = {CACHE_VERSION}")
+
+
+def changed_inputs(db, client, root, stamps):
+    previous = {name: json.loads(stamp) for name, stamp in db.execute(
+        "SELECT name, stamp FROM inputs WHERE client = ? AND root = ?", (client, root))}
+    db.executemany("DELETE FROM inputs WHERE client = ? AND root = ? AND name = ?",
+                   ((client, root, name) for name in previous.keys() - stamps.keys()))
+    return [name for name, stamp in stamps.items() if previous.get(name) != stamp]
+
+
+def cache_row(cwd, record):
+    order = record["timestamp"]
+    text = record["text"]
+    record["text"] = ""  # Keep JSONL field order while storing searchable text separately.
+    return order, cwd.lower(), text, json.dumps(record, ensure_ascii=False)
+
+
+def save_input(db, client, root, name, stamp, rows):
+    input_id = db.execute("INSERT OR REPLACE INTO inputs (client, root, name, stamp) VALUES (?, ?, ?, ?)",
+                          (client, root, name, json.dumps(stamp))).lastrowid
+    db.executemany("INSERT INTO records VALUES (?, ?, ?, ?, ?)", ((input_id, *row) for row in rows))
+
+
+def read_file(task):
+    client, path = task
+    try:
+        return [cache_row(cwd, record) for cwd, record in READERS[client](Path(path))]
+    except FileNotFoundError:
+        if Path(path).exists():
+            raise
+        return []
+
+
+def refresh_inputs(db, roots, files, jobs):
+    tasks = []
+    for client, stamps in files.items():
+        tasks.extend((client, name) for name in changed_inputs(db, client, roots[client], stamps))
+    tasks.sort(key=lambda task: -files[task[0]][task[1]][0])
+
+    with (ProcessPoolExecutor(min(jobs, len(tasks))) if jobs > 1 and tasks else nullcontext()) as pool:
+        results = pool.map(read_file, tasks) if pool else map(read_file, tasks)
+        # File readers can work while the main process refreshes the read-only Hermes snapshot.
+        hermes_found = "hermes" in roots and refresh_hermes(db, roots["hermes"])
+        for (client, name), rows in zip(tasks, results):
+            save_input(db, client, roots[client], name, files[client][name], rows)
+    return hermes_found
+
+
+def refresh_hermes(db, root):
+    path = Path(root)
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        changed_inputs(db, "hermes", root, {})
+        return False
+    if not path.is_file():
+        changed_inputs(db, "hermes", root, {})
+        return False
+    marks = ",".join("?" * len(HERMES_SOURCES))
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as source:
+        source.execute("BEGIN")  # Session keys and bodies must see the same snapshot.
+        sessions = {}
+        stamps = {}
+        for sid, kind, cwd, revision in source.execute(
+                f"""SELECT id, source, cwd, transcript_revision FROM sessions
+                    WHERE parent_session_id IS NULL AND source IN ({marks})""", HERMES_SOURCES):
+            # Count stored rows (including archived ones) and track their highest ID, as a
+            # same-length replacement can leave the count alone. Hermes stamps payload rewrites.
+            count, head = source.execute(
+                "SELECT count(*), max(id) FROM messages WHERE session_id = ?", (sid,)).fetchone()
+            sessions[sid] = (kind, cwd)
+            stamps[sid] = [stat.st_dev, stat.st_ino, kind, cwd, count, head, revision]
+        for sid in changed_inputs(db, "hermes", root, stamps):
+            rows = (cache_row(cwd, record) for cwd, record in hermes_session(source, sid, *sessions[sid]))
+            save_input(db, "hermes", root, sid, stamps[sid], rows)
+    return True
+
+
+def cached_hits(db, client, root, display_root, project, since, rx):
+    hermes = client == "hermes"
+    since_ts = datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp() if hermes and since else 0
+    project_dirs = {}
+    for name, ts, cwd, text, metadata in db.execute(
+            """SELECT inputs.name, records.timestamp, records.cwd, records.text, records.metadata
+               FROM inputs JOIN records ON records.input = inputs.id
+               WHERE inputs.client = ? AND inputs.root = ?""", (client, root)):
+        if project and project not in cwd:
+            if client != "claude":
+                continue
+            if name not in project_dirs:
+                project_dirs[name] = project in Path(name).parent.name.lower()
+            if not project_dirs[name]:
+                continue
+        outside_window = ts < since_ts if hermes else before_since(ts, since)
+        if outside_window or not rx.search(text):
+            continue
+        record = json.loads(metadata)
+        record["text"] = text
+        if hermes:
+            record["timestamp"] = datetime.fromtimestamp(ts).astimezone().isoformat()
+            record["source"] = f"{display_root} {record['source']}"
+        if "question_answers" in record:
+            record["match_locations"] = answer_matches(record["question_answers"], rx)
+        yield record
 
 
 def excerpt(text, m, width):
@@ -211,6 +291,8 @@ def main():
                     help="text excerpts or full JSON records with exact timestamps and source receipts")
     ap.add_argument("--case", action="store_true", help="case-sensitive match")
     ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1), help="parallel file readers")
+    ap.add_argument("--cache", type=Path, default=Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+                    / "project-docs/owner-messages.sqlite", help="owner-message cache path")
     ap.add_argument("--claude-root", default=str(Path.home() / ".claude/projects"))
     ap.add_argument("--codex-root", default=str(Path.home() / ".codex/sessions"))
     ap.add_argument("--hermes-db", default=str(Path.home() / ".hermes/state.db"))
@@ -221,31 +303,41 @@ def main():
     if args.max < 0 or args.jobs < 1:
         ap.error("--max must be nonnegative and --jobs positive")
 
-    flags = 0 if args.case else re.IGNORECASE
-    rx = compiled(args.pattern, flags)
-    paths = []
-    if not args.no_claude:
-        paths += [("claude", path) for path in claude_paths(Path(args.claude_root))]
-    if not args.no_codex:
-        paths += [("codex", path) for path in codex_paths(Path(args.codex_root))]
-    searched = [f"{sum(r == reader for r, _ in paths)} {reader.capitalize()} transcript(s)"
-                for reader in ("claude", "codex") if not getattr(args, f"no_{reader}")]
-    missing = [root for flag, root in ((args.no_claude, args.claude_root), (args.no_codex, args.codex_root),
-                                       (args.no_hermes, args.hermes_db)) if not flag and not Path(root).exists()]
-    if not args.no_hermes and Path(args.hermes_db).is_file():
-        searched.append("Hermes")
-    paths.sort(key=lambda task: -task[1].stat().st_size)        # largest first balances the workers
-    tasks = [(reader, str(path), args.project, args.since, args.pattern, flags) for reader, path in paths]
-    hits = []
-    if args.jobs == 1:
-        for task in tasks:
-            hits += file_hits(task)
-    else:
-        with ProcessPoolExecutor(args.jobs) as pool:
-            for found in pool.map(file_hits, tasks):
-                hits += found
-    if not args.no_hermes:
-        hits += matching(hermes_messages(args.hermes_db, args.project, args.since), rx)
+    rx = re.compile(args.pattern, 0 if args.case else re.IGNORECASE)
+    display_roots = {client: root for client, root in
+                     (("claude", args.claude_root), ("codex", args.codex_root), ("hermes", args.hermes_db))
+                     if not getattr(args, f"no_{client}")}
+    roots = {client: str(Path(root).absolute()) for client, root in display_roots.items()}
+    args.cache.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        args.cache.touch(mode=0o600, exist_ok=False)
+    except FileExistsError:
+        pass
+    with closing(sqlite3.connect(args.cache, timeout=180)) as db, db:
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("BEGIN IMMEDIATE")
+        init_cache(db)
+        args.cache.chmod(0o600)
+        # Inventory after taking the lock so a concurrent run cannot refresh from an older listing.
+        files = {}
+        for client, paths in (("claude", claude_paths), ("codex", codex_paths)):
+            if client in roots:
+                stamps = files[client] = {}
+                for path in paths(Path(display_roots[client])):
+                    try:
+                        stat = path.stat()
+                    except FileNotFoundError:
+                        continue
+                    stamps[str(path)] = [stat.st_size, stat.st_mtime_ns]
+        searched = [f"{len(stamps)} {client.capitalize()} transcript(s)" for client, stamps in files.items()]
+        missing = [root for root in display_roots.values() if not Path(root).exists()]
+        searched_roots = list(files)
+        if refresh_inputs(db, roots, files, args.jobs):
+            searched.append("Hermes")
+            searched_roots.append("hermes")
+        project = (args.project or "").lower()
+        hits = [hit for client in searched_roots
+                for hit in cached_hits(db, client, roots[client], display_roots[client], project, args.since, rx)]
 
     hits.sort(key=lambda record: (utc_instant(record["timestamp"]), tuple(record[field] for field in FIELDS)))
     for record in hits[-args.max:] if args.max else hits:

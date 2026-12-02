@@ -6,8 +6,8 @@ Errors: a missing AGENTS.md, AGENTS.md not pointing to CONSTRAINTS or RESOURCES,
 AGENTS.md, PLAN Now not first in PLAN, a goal tree without G0, a plan item citing an undefined subgoal, a
 dangling RULINGS id, a broken relative link.
 Warnings: a missing docs/ file of the seven, old root-level layout, missing sections (GOAL
-target, PLAN levers, SOTA baseline, FINDINGS closed recipes and failures, CONSTRAINTS hard limits and
-boundary cases), missing Setup or Inventory in docs/reference/environment.md when it exists,
+target, PLAN levers, SOTA baseline, FINDINGS closed recipes and failures, CONSTRAINTS hard limits, decision
+rights and boundary cases), decision rights in GOAL (move them to CONSTRAINTS), missing Setup or Inventory in docs/reference/environment.md when it exists,
 Setup/Inventory/Consumers headings in RESOURCES (move them to environment.md), AGENTS.md not linking PLAN
 Now, CONSTRAINTS and RESOURCES, AGENTS.md, CONSTRAINTS or RESOURCES repeating the global
 instructions, live capacity numbers in RESOURCES, superseded or due RULINGS entries, unknown ruling kinds,
@@ -37,7 +37,7 @@ SECTIONS = {
     "reference/environment.md": ["Setup", "Inventory"],
     "SOTA.md": ["Baseline"],
     "FINDINGS.md": ["Closed recipes", "Failures"],
-    "CONSTRAINTS.md": ["Hard limits", "Boundary cases"],
+    "CONSTRAINTS.md": ["Hard limits", "Decision rights", "Boundary cases"],
 }
 CLASS_TAGS = {"hard", "owner"}
 ANNOTATED = re.compile(r"\bR-\d{8}-\d+\b|superseded|not a rule|dropped agent rules", re.I)
@@ -139,6 +139,9 @@ def check_sections(repo, rep):
         for title in titles:
             if not re.search(rf"^#+\s*{title}\b", text, re.I | re.M):
                 rep.add("WARN", "sections", f"docs/{name} has no '## {title}' section")
+    if section(read(repo / "docs" / "GOAL.md"), "Decision rights") is not None:
+        rep.add("WARN", "sections", "docs/GOAL.md has a '## Decision rights' section; move it to docs/CONSTRAINTS.md, "
+                "where every limit, reservations included, binds")
     resources = read(repo / "docs" / "RESOURCES.md")
     for title in ("Setup", "Inventory", "Consumers"):
         if section(resources, title) is not None:
@@ -308,12 +311,17 @@ def check_constraints(repo, rep, owner, have_rulings):
     check_confirmed(repo, rep, rel, owner_cites)
 
 
+# A 'Confirmed:' value with one of these outside quoted words records no yes: a no, a doubt or an open question.
+NOT_A_YES = re.compile(r"\?|\b(?:no|not|none|n/?a|tbd|pending|maybe|perhaps|unclear|unsure|unconfirmed|unanswered"
+                       r"|declined|rejected|refused)\b|아니|아뇨|보류|미정|미확인|거절|모르|글쎄", re.I)
+
+
 def confirmed_line(entry):
-    """The 'Confirmed:' value when it records a yes; empty, '-' or a negation outside quoted words is none."""
+    """The 'Confirmed:' value when it records a yes; empty, '-' or a no or doubt outside quoted words is none."""
     m = re.search(r"^\s*-\s*Confirmed\s*:(.*)$", entry, re.M | re.I)
     value = m.group(1).strip() if m else ""
     unquoted = re.sub(r"[\"“][^\"”]*[\"”]", "", value)
-    if value in ("", "-") or re.search(r"\b(?:no|not|none|n/?a|tbd|pending)\b", unquoted, re.I):
+    if value in ("", "-") or NOT_A_YES.search(unquoted):
         return None
     return value
 

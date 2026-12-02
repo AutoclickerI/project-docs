@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 from datetime import datetime
@@ -17,6 +18,11 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/find_quotes.py'
 spec = importlib.util.spec_from_file_location('find_quotes', SCRIPT)
 quotes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(quotes)
+
+
+@pytest.fixture(autouse=True)
+def use_tmp_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
 
 
 def codex_user(stamp, *items, **metadata):
@@ -54,21 +60,106 @@ def run_search(root, *args):
     return run_codex_search(root, '.', *args)
 
 
-def test_hermes_duplicate_uses_the_earliest_rows_timestamp_and_id(tmp_path):
+@pytest.fixture
+def hermes_db(tmp_path):
     path = tmp_path / 'state.db'
     with sqlite3.connect(path) as db:
         db.executescript("""
-            CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, cwd TEXT, parent_session_id TEXT);
-            CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT,
-                                   timestamp REAL, _compressed_summary INTEGER);
-            INSERT INTO sessions VALUES ('one', 'tui', '/repo', NULL);
-            INSERT INTO messages VALUES (1, 'one', 'user', 'owner words', 200, 0),
-                                        (2, 'one', 'user', 'owner words', 100, 0),
-                                        (3, 'one', 'user', 'owner words', 100, 0);
+            CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, cwd TEXT, parent_session_id TEXT,
+                                   transcript_revision INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT,
+                                   timestamp REAL, _compressed_summary INTEGER DEFAULT 0);
+            CREATE INDEX idx_messages_session ON messages(session_id, timestamp);
+            CREATE INDEX idx_messages_session_id ON messages(session_id, id);
+            CREATE TRIGGER messages_transcript_revision_update AFTER UPDATE OF role, content ON messages
+            BEGIN
+                UPDATE sessions SET transcript_revision = transcript_revision + 1 WHERE id = new.session_id;
+            END;
+            INSERT INTO sessions (id, source, cwd) VALUES ('one', 'tui', '/repo');
         """)
-    [row] = quotes.hermes_messages(path, None, None)
+    return path
+
+
+def run_hermes_search(path, *args):
+    result = subprocess.run([sys.executable, str(SCRIPT), '.', '--hermes-db', str(path),
+                             '--no-claude', '--no-codex', '--format', 'jsonl', *args],
+                            capture_output=True, text=True, check=True)
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+
+def test_hermes_deduplicates_before_since_using_the_earliest_timestamp_and_id(hermes_db):
+    with sqlite3.connect(hermes_db) as db:
+        db.execute("""INSERT INTO messages (session_id, role, content, timestamp)
+                      VALUES ('one', 'user', 'owner words', 86401),
+                             ('one', 'user', 'owner words', 100),
+                             ('one', 'user', 'owner words', 100),
+                             ('one', 'user', 'recent words', 86401)""")
+    row, recent = run_hermes_search(hermes_db)
     assert datetime.fromisoformat(row['timestamp']).timestamp() == 100
-    assert row['source'] == f'{path} session one message 2'
+    assert row['source'] == f'{hermes_db} session one message 2'
+    assert recent['text'] == 'recent words'
+    assert run_hermes_search(hermes_db, '--since', '1970-01-02') == [recent]
+
+
+def test_hermes_cache_refreshes_after_append_delete_and_rewrite(hermes_db):
+    with sqlite3.connect(hermes_db) as db:
+        db.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES ('one', 'user', 'first', 100)")
+    [first] = run_hermes_search(hermes_db)
+    with sqlite3.connect(hermes_db) as db:
+        db.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES ('one', 'user', 'second', 200)")
+    assert [r['text'] for r in run_hermes_search(hermes_db)] == ['first', 'second']
+    with sqlite3.connect(hermes_db) as db:
+        db.execute("UPDATE messages SET content = 'edited' WHERE id = 2")
+    assert [r['text'] for r in run_hermes_search(hermes_db)] == ['first', 'edited']
+    with sqlite3.connect(hermes_db) as db:
+        db.execute("DELETE FROM messages WHERE id = 1")
+    [remaining] = run_hermes_search(hermes_db)
+    assert remaining['text'] == 'edited' and remaining['source'] != first['source']
+
+
+def test_cache_reuses_unfiltered_records_and_refreshes_changed_and_deleted_files(tmp_path):
+    root, cache = tmp_path / 'codex', tmp_path / 'private' / 'quotes.sqlite'
+    old_stamp, new_stamp = '2026-10-25T10:00:00Z', '2026-10-26T10:00:00Z'
+    path = transcript(root, 'one', '/repo-one', [(new_stamp, 'first words')])
+    vanished = transcript(root, 'two', '/repo-two', [(old_stamp, 'second words')])
+    options = ('--cache', str(cache), '--format', 'jsonl')
+    filters = ('--project', 'repo-one', '--since', '2026-10-26')
+    first = run_search(root, *options, *filters)
+    assert stat.S_IMODE(cache.stat().st_mode) == 0o600
+    mtime = cache.stat().st_mtime_ns
+    repeat = run_search(root, *options, *filters)
+    assert (first.stdout, first.stderr) == (repeat.stdout, repeat.stderr)
+    assert [json.loads(line)['text'] for line in run_search(root, *options).stdout.splitlines()] == [
+        'second words', 'first words']
+    assert cache.stat().st_mtime_ns == mtime
+
+    # A same-length rewrite still invalidates a file via its mtime.
+    previous = path.stat()
+    path.write_text(path.read_text().replace('first words', 'third words'))
+    os.utime(path, ns=(previous.st_atime_ns, previous.st_mtime_ns + 1_000_000))
+    vanished.unlink()
+    refreshed = run_search(root, *options)
+    assert json.loads(refreshed.stdout)['text'] == 'third words'
+    assert refreshed.stderr.strip() == '1 match(es) in 1 Codex transcript(s)'
+
+    with sqlite3.connect(cache) as db:
+        db.execute('DELETE FROM records')
+        db.execute('PRAGMA user_version = 0')
+    assert run_search(root, *options).stdout == refreshed.stdout
+
+
+def test_concurrent_cold_searches_share_one_cache(tmp_path):
+    root, cache = tmp_path / 'codex', tmp_path / 'quotes.sqlite'
+    for name in ('one', 'two'):
+        transcript(root, name, '/repo', [('2026-10-26T10:00:00Z', name)])
+    command = [sys.executable, str(SCRIPT), '.', '--codex-root', str(root), '--no-claude', '--no-hermes',
+               '--cache', str(cache), '--format', 'jsonl']
+    pipes = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    with subprocess.Popen(command, **pipes) as first, subprocess.Popen(command, **pipes) as second:
+        stdout, stderr = first.communicate(timeout=15)
+        assert (stdout, stderr) == second.communicate(timeout=15)
+        assert first.returncode == second.returncode == 0
+    assert [json.loads(line)['text'] for line in stdout.splitlines()] == ['one', 'two']
 
 
 def test_jsonl_preserves_full_text_and_different_same_prefix_messages(tmp_path):
@@ -135,6 +226,16 @@ def run_claude_search(root, pattern, *args):
     return subprocess.run([sys.executable, str(SCRIPT), pattern, '--claude-root', str(root),
                            '--no-codex', '--no-hermes', *args], capture_output=True, text=True,
                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), check=True)
+
+
+def test_claude_project_matches_session_directory_or_cwd(tmp_path):
+    claude_answers(tmp_path, None, text='owner message')
+    options = ('--format', 'jsonl', '--project')
+    in_dir = run_claude_search(tmp_path, 'owner', *options, 'PROJECT').stdout
+    in_cwd = run_claude_search(tmp_path, 'owner', *options, '/repo').stdout
+    assert json.loads(in_dir)['project'] == '/repo'
+    assert in_cwd == in_dir
+    assert not run_claude_search(tmp_path, 'owner', *options, 'other').stdout
 
 
 def test_claude_cli_preserves_recorded_session_kind_without_changing_matches(tmp_path):
@@ -219,7 +320,7 @@ def claude_rows(tmp_path, records):
     project = tmp_path / 'projects' / '-repo'
     project.mkdir(parents=True)
     (project / 's.jsonl').write_text('\n'.join(json.dumps(r, separators=(',', ':')) for r in records))
-    return [r['text'] for r in quotes.claude_messages(tmp_path / 'projects', None, None)]
+    return [r['text'] for _, r in quotes.claude_file(project / 's.jsonl')]
 
 
 def test_claude_owner_words_are_origin_human_typed_or_queued(tmp_path):

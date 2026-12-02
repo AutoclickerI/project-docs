@@ -24,7 +24,8 @@ def repo(tmp_path, monkeypatch):
                      "On demand: docs/GOAL.md.\n",
         "docs/GOAL.md": "# Goal\n## Direction\nFinish the checker.\n## G0 — Verify docs\n"
                         "## Target\nAll fixtures pass.\n## G1 — Check resources\n",
-        "docs/CONSTRAINTS.md": "# Constraints\n## Hard limits\nNone.\n## Boundary cases\nNone.\n",
+        "docs/CONSTRAINTS.md": "# Constraints\n## Hard limits\nNone.\n## Decision rights\nNone reserved.\n"
+                               "## Boundary cases\nNone.\n",
         "docs/RULINGS.md": "# Rulings\n",
         "docs/PLAN.md": "# Plan\n## Now\n- **Order**: 1. the checker.\n- **In flight**: the checker.\n"
                         "## Levers\nCheck the layout.\n"
@@ -308,11 +309,14 @@ def test_unknown_ruling_kinds_warn(repo):
     assert level == "WARN" and "R-20261101-1" in message and "prefernce" in message
 
 
-def test_a_confirmation_is_a_yes_without_negation_outside_quotes():
-    for value in ('2026-11-30; in the words', 'in the words.', '2026-11-24, "do not constrain the method"', '“nothing changes”'):
+def test_a_confirmation_is_a_yes_without_a_no_or_doubt_outside_quotes():
+    for value in ('2026-11-30; in the words', 'in the words.', '2026-11-24, "do not constrain the method"', '“nothing changes”',
+                  "2026-12-01", "2026-10-23, the selected option.", '2026-12-01; “아니요, 유지 (Recommended)”',
+                  '2026-12-01. Asked whether to flag stalls, he answered "No, I track it".'):
         assert checker.confirmed_line(f"- Confirmed: {value}\n") == value
     for value in ("", "-", "not yet, 2026-11-29", "2026-11-29; no, do not make this a rule",
-                  "2026-11-29; none", "2026-11-29; N/A", "2026-11-29; TBD", "2026-11-29; pending"):
+                  "2026-11-29; none", "2026-11-29; N/A", "2026-11-29; TBD", "2026-11-29; pending",
+                  "2026-12-01; 아니요", "2026-12-01; 보류", "2026-12-01; maybe", "2026-12-01; unclear", "2026-12-01?"):
         assert checker.confirmed_line(f"- Confirmed: {value}\n") is None
 
 
@@ -355,3 +359,13 @@ def test_link_to_a_missing_heading_fails(repo, monkeypatch, capsys):
     assert status == 1
     assert "links to missing heading RULINGS.md#r-20261201-1\n" in output + "\n"
     assert output.count("missing heading") == 1
+
+
+def test_decision_rights_belong_in_constraints(repo):
+    (repo / "docs/GOAL.md").write_text("# Goal\n## Target\nx\n## Decision rights\n- Reserved for O: merges.\n")
+    (repo / "docs/CONSTRAINTS.md").write_text("# Constraints\n## Hard limits\n## Boundary cases\n")
+    report = checker.Report()
+    checker.check_sections(repo, report)
+    messages = [m for _, _, m in report.items]
+    assert any("GOAL.md has a '## Decision rights'" in m for m in messages)
+    assert any("CONSTRAINTS.md has no '## Decision rights'" in m for m in messages)

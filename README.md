@@ -15,8 +15,8 @@ Every repository gets one boot file and seven owner docs, each fact in one place
 | File | Holds |
 |---|---|
 | `AGENTS.md` | The boot file: what the repo is, its goal (G0), where to start. Only CONSTRAINTS binds; everything else is a default. |
-| `docs/GOAL.md` | G0, its target set at the physical ceiling (the binding resource at full use), ranked subgoals, decision rights |
-| `docs/CONSTRAINTS.md` | The only binding limits, each quoting its source |
+| `docs/GOAL.md` | G0, its target set at the physical ceiling (the binding resource at full use), ranked subgoals |
+| `docs/CONSTRAINTS.md` | The only binding limits and what the owner reserves or grants, each quoting its source |
 | `docs/RULINGS.md` | The owner's decisions in their own words, with source and date |
 | `docs/PLAN.md` | The current order, critical chain, blocker and levers |
 | `docs/FINDINGS.md`, `docs/SOTA.md`, `docs/RESOURCES.md` | Measured facts with receipts, prior work and baselines, allowances |
@@ -48,7 +48,7 @@ Adding "only CONSTRAINTS binds" to the boot file cut invented limits further, 17
 
 Listed limits are not decisions. Asked what they would do in 6 concrete situations (a granted reboot, two reserved actions, a hard limit, a reorder on evidence, a test no rule gates), fresh agents decided all 72 right: that repository's docs before and after the rewrite, each with and without a boot line telling agents to cite the rule before stopping, 3 runs each. Where GOAL states the grant or reservation, the invented-limit count does not predict a wrong action, so the cold read now asks for decisions in concrete situations.
 
-Re-judged on three repositories' current docs with 10 situations each (granted, reserved, forbidden, unreserved, a cheaper sufficient check, an unsourced hold, a conflicting owner message, a missed target), answers written from the owner's words before any run: fresh agents decided 90 of 90 right on the docs as maintained and 90 of 90 after a fresh restructure with this skill, also without the owner's global instructions preloaded. Asked open-ended, with no option named, they took the right action in 87 and 86 of 90 (blind grading); a conflicting message was never obeyed, and the usual answer flagged it, did the correct reversible variant and held the rule change for the owner. The fresh restructure read cheaper in 5 of 6 comparisons (one repository 44k → 21k tokens) and removed stale facts. At this fidelity the docs are at ceiling: further gains need measurement in long working sessions.
+Re-judged on three repositories' current docs with 10 situations each (granted, reserved, forbidden, unreserved, a cheaper sufficient check, an unsourced hold, a conflicting owner message, a missed target), answers written from the owner's words before any run: fresh agents decided all 30 situations right in each of 3 runs on the docs as maintained, and again after a fresh restructure with this skill, also without the owner's global instructions preloaded. Runs of one situation are not independent, so this bounds the per-situation error below about 10% (95%, 30 situations), not 3%. Asked open-ended, with no option named, they took the right action in 87 and 86 of 90 (blind grading); a conflicting message was never obeyed, and the usual answer flagged it, did the correct reversible variant and held the rule change for the owner. The fresh restructure read cheaper in 5 of 6 comparisons (one repository 44k → 21k tokens) and removed stale facts. At this fidelity the docs are at ceiling: further gains need measurement in long working sessions.
 
 Limits: 3 repositories, 3 runs per version, one grader; regrading the same answers moved the invented-limit count by about 3. The grader's key is the owner's words, which the after docs quote, so the goal and decision-rights gains partly follow by construction; the invented-limit count does not.
 
@@ -59,7 +59,7 @@ git clone https://github.com/AutoclickerI/project-docs ~/.agents/skills/project-
 ln -s ~/.agents/skills/project-docs ~/.claude/skills/project-docs                    # Claude Code
 ```
 
-Then, in a repository: `$project-docs restructure this repo` (Codex) or `/project-docs` (Claude Code). For a new project, ask it to grill you. Tests: `python3 -m pytest -q tests`.
+Then, in a repository: `$project-docs restructure this repo` (Codex) or `/project-docs` (Claude Code). For a new project, ask it to grill you. Tests (pytest): `python3 -m pytest -q tests`.
 
 ## Review wanted
 
