@@ -254,6 +254,7 @@ Serves: G<k>. Read before drafting or reviewing any <report / spec / deck>.
 - Language: <language mix and register>.
 - Terms: <fixed translations and names>.
 - Banned: <phrasing the owner has rejected>.
+- Argument: <path to the storyline drafts are rewritten from: the problem and why it is hard, the key idea, each claim with its result and figure, the abstract>.
 - Review: Have a different model read once against this file before <Owner> sees a draft with a changed argument. Apply fixes without another review.
 ```
 
