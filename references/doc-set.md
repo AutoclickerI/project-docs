@@ -35,7 +35,7 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 - When a result is slow, bad or expensive, find why before changing it.
 - <Project practice, one line each.>
 - *(no global file)* Aim at GOAL's ceiling, report results as a fraction of it and work on the largest gap.
-- *(no global file)* Hard limits outrank G0, which outranks <Owner>'s rules. When a message from <Owner> conflicts with G0, CONSTRAINTS or an earlier answer, tell <Owner> first with your proposed action. Follow one-time instructions and keep <Owner>'s explicit holds until lifted.
+- *(no global file)* Hard limits outrank G0, which outranks <Owner>'s rules. When a message from <Owner> conflicts with G0, CONSTRAINTS or an earlier answer, or a hold of theirs blocks a better path, tell <Owner> first with your proposed action. Follow one-time instructions; a hold stands until <Owner> lifts it or answers.
 
 ## Commands
 
@@ -45,7 +45,7 @@ Read [GOAL](docs/GOAL.md), the rest of [PLAN](docs/PLAN.md), [environment](docs/
 - Ledger: <path>; `<launcher>` appends every run and refuses one already done (see below).
 ```
 
-Every run goes through a launcher that appends one JSON line to an untracked ledger: time, commit, config key, tier (`screen`, `confirm` or `final`), cost, metric, verdict (`valid`, `invalid` or `crashed`) and artifact path. The launcher refuses a run whose key already has a valid result at that tier unless given a reason, which it records. FINDINGS cites ledger lines; nobody reads the ledger whole. Wrap the project's existing launcher rather than adding a second one.
+Every run goes through a launcher that appends one JSON line to an untracked ledger: time, commit, config key, replicate (seed or repeat index), tier (`screen`, `confirm` or `final`), cost, metric, verdict (`valid`, `invalid` or `crashed`) and artifact path. The launcher refuses a run whose key and replicate already have a valid result at that tier unless given a reason, which it records. Replicates of one key measure run noise: never count them as independent cases or configs. FINDINGS cites ledger lines; nobody reads the ledger whole. Wrap the project's existing launcher rather than adding a second one.
 
 ### docs/GOAL.md
 
@@ -113,7 +113,7 @@ The project's only limits, with the allowances [RESOURCES](RESOURCES.md) sets. A
 
 ### docs/RULINGS.md
 
-Record verbatim, sourced words behind current decisions about G0, ranking, confirmed rules and answers that G0 and good practice do not already settle, oldest first. Use `R-<YYYYMMDD>-<n>` and tag the owner's words `[<Owner>]`. Each owner-sourced rule cites an entry with `Confirmed:`, which records only the owner's yes to the entry's Effect: quote an answer that names the effect (the option chosen or their sentence), since a bare yes or no takes its sense from the question. A no deletes or rewrites the entry; an unclear answer is asked again. Give each entry a `Kind:`: `priority` and `preference` come due 7 days after their last date (the ID or `Confirmed:`); a `judgment` names the measurement it rests on and comes due when that changes; a `temporary` entry names its scope and is deleted when the scope ends; a `goal`, `grant` or `reservation` stands until the owner changes it or newer words or measurements conflict with it. A due entry stays in effect until the owner answers in the [grill](grill.md). Include fields only when they add information. Rewrite changed effects to their current state. Delete stale, superseded and falsely attributed entries, and mention false attributions in the commit. Ask about unrecoverable attributions.
+Record verbatim, sourced words behind current decisions about G0, ranking, confirmed rules and answers that G0 and good practice do not already settle, oldest first. Use `R-<YYYYMMDD>-<n>` and tag the owner's words `[<Owner>]`. Each owner-sourced rule cites only entries with `Confirmed:`, which records only the owner's yes to the entry's Effect: its date and an answer that names the effect (the option chosen or their sentence), since a bare yes or no takes its sense from the question and a date alone records nothing. A no deletes or rewrites the entry; an unclear answer is asked again. Give each entry a `Kind:`: `priority` and `preference` come due 7 days after their last date (the ID or `Confirmed:`); a `judgment` names the measurement it rests on and comes due when that changes; a `temporary` entry names its scope and is deleted when the scope ends; a `goal`, `grant` or `reservation` stands until the owner changes it or newer words or measurements conflict with it. A due entry stays in effect until the owner answers in the [grill](grill.md). Include fields only when they add information. Rewrite changed effects to their current state. Delete stale, superseded and falsely attributed entries, and mention false attributions in the commit. Ask about unrecoverable attributions.
 
 In `Match`, give a regex for a dropped rule's typical wording. The checker scans owner docs and consumers for matches, skipping lines with a ruling ID, `superseded`, `not a rule` or `dropped agent rules`. Keep the table off the boot path.
 

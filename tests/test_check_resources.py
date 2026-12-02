@@ -281,7 +281,7 @@ def test_decisions_expire_after_max_age(repo, monkeypatch, capsys):
     fresh = today.strftime("%Y%m%d")
     (repo / "docs/RULINGS.md").write_text(
         f"# Rulings\n## R-{old}-1 — old\n> keep it\n- Source: chat\n"
-        f"## R-{old}-2 — reconfirmed\n> also\n- Source: chat\n- Confirmed: {today.isoformat()}; yes\n"
+        f"## R-{old}-2 — reconfirmed\n> also\n- Source: chat\n- Confirmed: {today.isoformat()}; in the words\n"
         f"## R-{fresh}-1 — new\n> new\n- Source: chat\n")
     _, out = run_checker(repo, monkeypatch, capsys)
     assert f"1 priority, preference or untyped decision(s) last stated or confirmed over 7 days ago (R-{old}-1)" in out
@@ -310,14 +310,29 @@ def test_unknown_ruling_kinds_warn(repo):
 
 
 def test_a_confirmation_is_a_yes_without_a_no_or_doubt_outside_quotes():
-    for value in ('2026-11-30; in the words', 'in the words.', '2026-11-24, "do not constrain the method"', '“nothing changes”',
-                  "2026-12-01", "2026-10-23, the selected option.", '2026-12-01; “아니요, 유지 (Recommended)”',
-                  '2026-12-01. Asked whether to flag stalls, he answered "No, I track it".'):
+    for value in ('2026-11-30; in the words', '2026-11-24, "do not constrain the method"', '2026-10-23, the selected option.',
+                  '2026-12-01. Asked whether to flag stalls, he answered "No, I track it".',
+                  '2026-12-01; “아니요, 유지 (Recommended)”', '2026-12-01; "Keep the boundary open"'):
         assert checker.confirmed_line(f"- Confirmed: {value}\n") == value
-    for value in ("", "-", "not yet, 2026-11-29", "2026-11-29; no, do not make this a rule",
+    for value in ("2026-12-01", "decision deferred", '2026-12-01; " "', '2026-02-30; "Keep it"',
+                  "", "-", "in the words.", "2026-12-01; yes", "2026-12-01, OK.", "“nothing changes”", '"2026-12-01"',
+                  "not yet, 2026-11-29", "2026-11-29; no, do not make this a rule",
                   "2026-11-29; none", "2026-11-29; N/A", "2026-11-29; TBD", "2026-11-29; pending",
-                  "2026-12-01; 아니요", "2026-12-01; 보류", "2026-12-01; maybe", "2026-12-01; unclear", "2026-12-01?"):
+                  "2026-12-01; 아니요", "2026-12-01; 보류", "2026-12-01; maybe", "2026-12-01; unclear",
+                  '2026-12-01; decision deferred on "Keep it"', '2026-12-01; decide later on "Keep it"',
+                  '2026-12-01; awaiting an answer on "Keep it"', "2026-12-01?"):
         assert checker.confirmed_line(f"- Confirmed: {value}\n") is None
+
+
+def test_owner_rule_requires_every_cited_ruling_to_be_confirmed(repo):
+    (repo / "docs/RULINGS.md").write_text(
+        "## R-20261101-1 — confirmed\n- Confirmed: 2026-11-29; in the words\n"
+        "## R-20261101-2 — unresolved\n")
+    report = checker.Report()
+    checker.check_confirmed(repo, report, "docs/CONSTRAINTS.md", [
+        (1, 9, ["R-20261101-1", "R-20261101-2"]), (2, 10, ["R-20261101-1"])])
+    assert report.items == [
+        ("WARN", "rules", "rule 1 (docs/CONSTRAINTS.md:9) cites unconfirmed RULINGS entries: R-20261101-2")]
 
 
 def test_only_a_yes_dates_a_ruling(repo):
@@ -325,12 +340,13 @@ def test_only_a_yes_dates_a_ruling(repo):
         "## R-20261101-1 — date after refusal\n- Kind: priority\n- Confirmed: not yet, 2026-11-29\n"
         "## R-20261101-2 — dated refusal\n- Kind: preference\n- Confirmed: 2026-11-29; no, do not make this a rule\n"
         '## R-20261101-3 — quote\n- Kind: priority\n- Confirmed: "yes, keep it" on 2026-11-29\n'
-        "## R-20261101-4 — dated yes\n- Kind: preference\n- Confirmed: 2026-11-29; in the words\n")
+        "## R-20261101-4 — dated yes\n- Kind: preference\n- Confirmed: 2026-11-29; in the words\n"
+        '## R-20261101-5 — date in answer\n- Kind: preference\n- Confirmed: 2026-11-04; "Keep 2026-11-29"\n')
     report = checker.Report()
     checker.check_due(repo, report, 7, date(2026, 11, 30))
     [(level, area, message)] = report.items
     assert (level, area) == ("WARN", "due")
-    assert "(R-20261101-1, R-20261101-2)" in message
+    assert "(R-20261101-1, R-20261101-2, R-20261101-5)" in message
 
 
 def test_claude_md_that_only_imports_agents_md_is_allowed(repo, monkeypatch, capsys):
@@ -369,3 +385,13 @@ def test_decision_rights_belong_in_constraints(repo):
     messages = [m for _, _, m in report.items]
     assert any("GOAL.md has a '## Decision rights'" in m for m in messages)
     assert any("CONSTRAINTS.md has no '## Decision rights'" in m for m in messages)
+
+
+def test_decision_rights_none_is_not_an_untagged_rule(repo):
+    (repo / "docs/CONSTRAINTS.md").write_text(
+        "# Constraints\n## Hard limits\n1. **A.** [hard] x [external: y]\n## Decision rights\n"
+        "- Reserved for O: none beyond the global profile.\n- You may: reboot the box.\n## Boundary cases\n")
+    report = checker.Report()
+    checker.check_constraints(repo, report, "O", False)
+    untagged = [m for _, _, m in report.items if "without a source tag" in m]
+    assert len(untagged) == 1 and "reboot the box" in untagged[0]

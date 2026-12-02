@@ -275,6 +275,8 @@ def check_constraints(repo, rep, owner, have_rulings):
             in_hard = False
         if UNTAGGED_SECTIONS.search(heading):
             continue
+        if re.search(r"decision rights", heading, re.I) and re.match(r"[^:]*:\s*none\b", item, re.I):
+            continue        # 'Reserved for <Owner>: none beyond the global list' reserves and grants nothing
         tags = TAG.findall(item) + TAG.findall(heading)
         sources = [t for t in tags if t.strip().lower() not in CLASS_TAGS]
         numbered = re.match(r"(\d+)\.\s", item)
@@ -311,23 +313,34 @@ def check_constraints(repo, rep, owner, have_rulings):
     check_confirmed(repo, rep, rel, owner_cites)
 
 
-# A 'Confirmed:' value with one of these outside quoted words records no yes: a no, a doubt or an open question.
+# A bare yes takes its sense from the question, so it names no effect.
+BARE_YES = {"yes", "y", "ok", "okay", "approved", "confirmed", "네", "예", "응"}
+QUOTED_ANSWER = re.compile(r'"([^"]*)"|“([^”]*)”')
 NOT_A_YES = re.compile(r"\?|\b(?:no|not|none|n/?a|tbd|pending|maybe|perhaps|unclear|unsure|unconfirmed|unanswered"
-                       r"|declined|rejected|refused)\b|아니|아뇨|보류|미정|미확인|거절|모르|글쎄", re.I)
+                       r"|declined|rejected|refused|deferred|later|awaiting)\b"
+                       r"|아니|아뇨|보류|미정|미확인|거절|모르|글쎄", re.I)
 
 
 def confirmed_line(entry):
-    """The 'Confirmed:' value when it records a yes; empty, '-' or a no or doubt outside quoted words is none."""
+    """The 'Confirmed:' value when it records a dated yes naming the entry's effect."""
     m = re.search(r"^\s*-\s*Confirmed\s*:(.*)$", entry, re.M | re.I)
     value = m.group(1).strip() if m else ""
-    unquoted = re.sub(r"[\"“][^\"”]*[\"”]", "", value)
-    if value in ("", "-") or NOT_A_YES.search(unquoted):
+    unquoted = QUOTED_ANSWER.sub(" ", value)
+    date = ISO_DATE.search(unquoted)
+    if not date or NOT_A_YES.search(unquoted):
         return None
-    return value
+    try:
+        dt.date.fromisoformat(date.group())
+    except ValueError:
+        return None
+    # The answer: quoted words, or words pointing at the entry's own quote ("in the words", "the selected option").
+    answer = any((straight or curly).strip() for straight, curly in QUOTED_ANSWER.findall(value))
+    rest = re.findall(r"\w+", ISO_DATE.sub(" ", unquoted))
+    return value if answer or any(w.lower() not in BARE_YES for w in rest) else None
 
 
 def check_confirmed(repo, rep, rel, owner_cites):
-    """A rule from the owner's words exists only after their yes: one of its cited rulings carries 'Confirmed:'."""
+    """A rule from the owner's words exists only after their yes to every cited ruling."""
     text = read(repo / "docs" / "RULINGS.md")
     if text is None:
         return
@@ -335,10 +348,10 @@ def check_confirmed(repo, rep, rel, owner_cites):
     for chunk in re.split(r"^#+\s*(?=R-\d{8}-\d+)", text, flags=re.M)[1:]:
         entries[chunk.split()[0]] = chunk
     confirmed = {rid for rid, body in entries.items() if confirmed_line(body)}
-    missing = [f"rule {n} ({rel}:{no})" for n, no, ids in owner_cites if ids and not set(ids) & confirmed]
-    if missing:
-        rep.add("WARN", "rules", f"{len(missing)} rule(s) from the owner's words cite no RULINGS entry with 'Confirmed:' (the owner's "
-                f"yes to it as a rule), e.g. {missing[0]}; ask the owner in one batch: keep as a rule or drop")
+    for n, no, ids in owner_cites:
+        missing = sorted(set(ids) - confirmed)
+        if missing:
+            rep.add("WARN", "rules", f"rule {n} ({rel}:{no}) cites unconfirmed RULINGS entries: {', '.join(missing)}")
 
 
 def check_rulings(repo, rep, files):
@@ -382,7 +395,8 @@ def check_due(repo, rep, max_age, today):
             rep.add("WARN", "rulings", f"{rid} has unknown Kind {kind!r}; use one of {', '.join(sorted(KINDS))}")
         if kind is not None and kind not in AGED_KINDS:
             continue
-        dates = [rid[2:6] + "-" + rid[6:8] + "-" + rid[8:10]] + ["-".join(d) for d in ISO_DATE.findall(confirmed_line(chunk) or "")]
+        confirmation = QUOTED_ANSWER.sub(" ", confirmed_line(chunk) or "")
+        dates = [rid[2:6] + "-" + rid[6:8] + "-" + rid[8:10]] + ["-".join(d) for d in ISO_DATE.findall(confirmation)]
         valid = []
         for d in dates:
             try:

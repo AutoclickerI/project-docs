@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from transcripts import AGENT_DRIVERS, answered_questions, answers_text, owner_text, question_answers, utc_instant  # noqa: E402
+from transcripts import (agent_driven_codex_session, answered_questions, answers_text, owner_text,  # noqa: E402
+                         question_answers, utc_instant)
 from find_quotes import codex_question_answers  # noqa: E402
 
 AUTO_RESUME = re.compile(r'continue your work \[auto-resume after [^\n]+\]')
@@ -82,8 +83,7 @@ def summarize(path, client, project, width, errors):
                 if record.get('type') != 'session_meta' or not isinstance(meta, dict):
                     errors.append(f'{path}:1: missing session_meta object')
                     return None
-                origin = str(meta.get('originator', '')).lower()
-                if any(driver in origin for driver in AGENT_DRIVERS) or isinstance(meta.get('source'), dict):
+                if agent_driven_codex_session(meta):
                     return None
                 cwd = meta.get('cwd')
                 match = relation(cwd, project)

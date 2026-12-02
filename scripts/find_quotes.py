@@ -35,7 +35,7 @@ HERMES_SOURCES = ("tui", "telegram", "local", "cli")       # sessions the owner 
 OUT_OF_BAND = re.compile(r"^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*(.*?)\s*\[/OUT-OF-BAND USER MESSAGE\]\s*$", re.S)
 CODEX_REPLY = re.compile(r"<send_user_message_question_reply>\s*(.*?)\s*</send_user_message_question_reply>", re.S)
 FIELDS = ("timestamp", "client", "project", "text", "source")
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 CACHE_APP_ID = 0x50445143
 
 
@@ -328,7 +328,7 @@ def main():
                         stat = path.stat()
                     except FileNotFoundError:
                         continue
-                    stamps[str(path)] = [stat.st_size, stat.st_mtime_ns]
+                    stamps[str(path)] = [stat.st_size, stat.st_mtime_ns, stat.st_ino, stat.st_ctime_ns]
         searched = [f"{len(stamps)} {client.capitalize()} transcript(s)" for client, stamps in files.items()]
         missing = [root for root in display_roots.values() if not Path(root).exists()]
         searched_roots = list(files)

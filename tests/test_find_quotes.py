@@ -37,10 +37,10 @@ def codex_user(stamp, *items, **metadata):
     return record
 
 
-def codex_session(root, name, project, records, originator='Codex Desktop'):
+def codex_session(root, name, project, records, originator='Codex Desktop', **metadata):
     root.mkdir(exist_ok=True)
     path = root / f'rollout-{name}.jsonl'
-    meta = dict(type='session_meta', payload=dict(originator=originator, cwd=project, cli_version='0.165.0'))
+    meta = dict(type='session_meta', payload=dict(originator=originator, cwd=project, cli_version='0.165.0', **metadata))
     path.write_text('\n'.join(json.dumps(record, separators=(',', ':'), ensure_ascii=False)
                               for record in [meta, *records]))
     return path
@@ -146,6 +146,23 @@ def test_cache_reuses_unfiltered_records_and_refreshes_changed_and_deleted_files
         db.execute('DELETE FROM records')
         db.execute('PRAGMA user_version = 0')
     assert run_search(root, *options).stdout == refreshed.stdout
+
+
+def test_cache_refreshes_a_same_size_replacement_with_preserved_mtime(tmp_path):
+    root, cache = tmp_path / 'codex', tmp_path / 'quotes.sqlite'
+    path = transcript(root, 'one', '/repo', [('2026-10-26T10:00:00Z', 'old owner text')])
+    options = ('--cache', str(cache), '--format', 'jsonl')
+    assert json.loads(run_codex_search(root, 'owner', *options).stdout)['text'] == 'old owner text'
+
+    previous = path.stat()
+    replacement = path.with_name('replacement.jsonl')
+    replacement.write_text(path.read_text().replace('old owner text', 'new owner text'))
+    os.utime(replacement, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+    os.replace(replacement, path)
+    current = path.stat()
+    assert (current.st_size, current.st_mtime_ns) == (previous.st_size, previous.st_mtime_ns)
+    refreshed = run_codex_search(root, 'owner', *options)
+    assert json.loads(refreshed.stdout)['text'] == 'new owner text'
 
 
 def test_concurrent_cold_searches_share_one_cache(tmp_path):
@@ -441,6 +458,14 @@ def test_codex_subagent_copies_of_parent_messages_are_not_new_messages(tmp_path)
     child.write_text('\n'.join(json.dumps(record, separators=(',', ':')) for record in (meta, copy)))
     rows = [json.loads(line) for line in run_search(tmp_path, '--format', 'jsonl').stdout.splitlines()]
     assert [(row['timestamp'], row['source']) for row in rows] == [('2026-10-22T06:32:23.411Z', f'{parent}:2')]
+
+
+def test_codex_subagent_rollout_skips_non_inherited_user_role_records(tmp_path):
+    prompt = codex_user('2026-10-22T06:34:45.607Z',
+                        ('user.text', 'You are an independent performance investigator.'))
+    codex_session(tmp_path, 'child', '/repo', [prompt],
+                  source=dict(subagent=dict(thread_spawn=dict(parent_thread_id='01a1624d', depth=1))))
+    assert run_codex_search(tmp_path, 'independent performance investigator', '--format', 'jsonl').stdout == ''
 
 
 def test_the_skill_runs_alone_and_through_a_symlink(tmp_path):
