@@ -28,12 +28,11 @@ from pathlib import Path
 
 # The skill is symlinked from ~/.claude/skills and ~/.agents/skills; the resolved path is the harness repo.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from transcripts import (answered_questions, answers_text, owner_records, question_answers,  # noqa: E402
+from transcripts import (answered_questions, answers_text, codex_question_answers, owner_records, question_answers,  # noqa: E402
                          utc_instant)
 
 HERMES_SOURCES = ("tui", "telegram", "local", "cli")       # sessions the owner types into
 OUT_OF_BAND = re.compile(r"^\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*(.*?)\s*\[/OUT-OF-BAND USER MESSAGE\]\s*$", re.S)
-CODEX_REPLY = re.compile(r"<send_user_message_question_reply>\s*(.*?)\s*</send_user_message_question_reply>", re.S)
 FIELDS = ("timestamp", "client", "project", "text", "source")
 CACHE_VERSION = 2
 CACHE_APP_ID = 0x50445143
@@ -45,25 +44,6 @@ def local_time(ts):
 
 def before_since(ts, since):
     return bool(since and utc_instant(ts).date().isoformat() < since)
-
-
-def codex_question_answers(text, source):
-    """Question/answer pairs of a Codex question-tool reply, or None for other owner text. Codex records the reply
-    as user.text, a JSON list of the agent's questions with the owner's answers in a wrapper element; an
-    unreadable reply is an error, since reading it as plain text would attribute the agent's questions to the
-    owner."""
-    if not text.lstrip().startswith("<send_user_message_question_reply"):
-        return None
-    m = CODEX_REPLY.fullmatch(text.strip())
-    try:
-        items = json.loads(m.group(1)) if m else None
-    except json.JSONDecodeError:
-        items = None
-    if not (isinstance(items, list) and items and all(
-            isinstance(item, dict) and isinstance(item.get("question"), str) and isinstance(item.get("answer"), str)
-            for item in items)):
-        raise ValueError(f"unreadable Codex question-tool reply at {source}")
-    return [dict(agent_question=item["question"], owner_answer=item["answer"]) for item in items]
 
 
 def answer_matches(pairs, rx):

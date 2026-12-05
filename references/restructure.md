@@ -12,8 +12,7 @@ Use the [cold read](../SKILL.md#tools) to judge whether the boot path conveys G0
 
 - Resolve global and project allowances first. Follow the [environment template](doc-set.md#docsreferenceenvironmentmd-when-needed), measure usable capacity and headroom for planning, and time each setup step.
 - Measure the experiment loop (edit → build → run → read → decide), including dependencies, serial work that could run in parallel and idle resources. Write the [Now budget](doc-set.md#docsplanmd) and rank the bottleneck fix.
-- Map the system: every stage between a change and the score (build, host, device, upload, grader, final re-run), what may change at each and each limit's current use. Most work crowds one stage; the rest are levers too.
-- Write the [score and ceiling](doc-set.md#docsgoalmd) from the official rules and datasheets alone.
+- Map the system and write the [score and ceiling](doc-set.md#docsgoalmd) from official rules and datasheets.
 - Build Levers from the system map, the plan, FINDINGS, SOTA and literature. Bound potential with an oracle, decomposition or step curve where available, or mark it unknown. A component's share of the gap is a prior for a lever that compensates elsewhere. A first unoptimized implementation leaves potential unknown until a claim review verifies it expresses the idea.
 - Have a fresh agent build a lever list from GOAL, SOTA and FINDINGS before reading PLAN. Reconcile the lists, rerank against the gap, and park levers that cannot materially close it behind those that can.
 

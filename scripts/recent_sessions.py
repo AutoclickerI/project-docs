@@ -11,9 +11,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from transcripts import (agent_driven_codex_session, answered_questions, answers_text, owner_text,  # noqa: E402
-                         question_answers, utc_instant)
-from find_quotes import codex_question_answers  # noqa: E402
+from transcripts import (agent_driven_codex_session, answered_questions, answers_text, codex_question_answers,  # noqa: E402
+                         owner_text, question_answers, utc_instant)
 
 AUTO_RESUME = re.compile(r'continue your work \[auto-resume after [^\n]+\]')
 

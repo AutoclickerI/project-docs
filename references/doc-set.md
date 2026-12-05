@@ -2,9 +2,7 @@
 
 Every repo gets a root `AGENTS.md` and all seven owner docs under `docs/`. Use `README.md` to describe the project and how to build and run it. Keep domain references under `docs/reference/` and one `FOCUS.md` where each parallel lane works.
 
-Keep each current, necessary fact once in its owning file and link elsewhere. State a limit on what agents may do or use only in CONSTRAINTS. Elsewhere write a procedure as a default with its reason (`Default: <how>; <what it prevents> (<receipt>)`), which an agent changes when G0 gains, and a power the owner grants as a grant (`you may <action>`). Use the shortest exact, natural sentences, preferring general rules to case lists and omitting restatements, derivations, incidental history, narration, hedging, boilerplate and facts agents can cheaply recover.
-
-Leave live capacity and usage to measurement. When editing, delete obsolete or completed material that serves no future work. Use plain English, preserve quotes in their original language and use absolute dates (`2026-10-23 15:1x KST`). Cite a receipt for every number or label it a model or estimate.
+Write procedures as defaults with their reasons, and grants as powers (`you may <action>`). Preserve quotes in their original language, use absolute dates and cite numbers or label them as models or estimates. Measure live capacity and usage when needed.
 
 ## Skeletons
 
@@ -172,8 +170,15 @@ Current order. Updated <date time>. Read after every compaction.
 
 ### docs/SOTA.md
 
+Keep `SOTA.md` sufficient as a standalone PI dashboard: reading it alone should show distance to ceiling, largest gap, live hardware/ETA, and anything waiting on `<Owner>`.
+
 ```markdown
 # SOTA
+
+## PI Snapshot
+| Ceiling (bound) | Current best (% of bound) | Largest gap | Active hardware / ETA | Waiting on <Owner> |
+|---|---|---|---|---|
+| <value (source)> | <value (share, receipt)> | <component, share> | <host/device, job, ETA \| idle> | <none \| decision> |
 
 ## Baseline
 <G0's reference value, conditions and source. Searched on <date>.>
@@ -223,7 +228,7 @@ Move setup, access, cache, artifact and consumer details here from RESOURCES and
 
 ```markdown
 # Environment
-Serves: G<k>. See [RESOURCES](../RESOURCES.md) for allowances.
+See [RESOURCES](../RESOURCES.md) for allowances.
 
 ## Setup
 <Fastest path from a fresh checkout to a running experiment, with commands, caches and seeds to reuse.>
@@ -242,14 +247,14 @@ Give each durable domain topic its own file.
 
 ```markdown
 # <Topic>
-Serves: G<k>. <When to read this.>
+<When to read this.>
 ```
 
 ### docs/reference/style.md (only when the project ships documents)
 
 ```markdown
 # Deliverable style
-Serves: G<k>. Read before drafting or reviewing any <report / spec / deck>.
+Read before drafting or reviewing any <report / spec / deck>.
 - Template: <path> governs fonts, numbering and sections.
 - Language: <language mix and register>.
 - Terms: <fixed translations and names>.
@@ -262,7 +267,6 @@ Serves: G<k>. Read before drafting or reviewing any <report / spec / deck>.
 
 ```markdown
 # FOCUS — <lane>
-Serves: G<k>
 State: <one paragraph>
 Next step: <one action>
 Its check: <how to verify it>

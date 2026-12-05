@@ -15,7 +15,7 @@ rules without a class or source tag or out of order, owner rules whose cited rul
 without a source, owner attributions without a RULINGS id, restated text, plan rows
 that serve no subgoal, closed recipes without a mechanism, what they leave open or a receipt, and listed
 consumers outside the repo that cite moved docs or bring back a dropped rule.
-Info: plan states outside the vocabulary, reference docs without a 'Serves: G<k>' line, a PLAN without a
+Info: plan states outside the vocabulary, a PLAN without a
 'Serves' column, a closed-recipes table without its mechanism, leaves-open or receipt column.
 Consumers are listed only in docs/reference/environment.md; RESOURCES needs no sections and may simply
 inherit the global resource list.
@@ -250,15 +250,6 @@ def check_closed(repo, rep):
                 return
             if col >= len(cells) or cells[col].strip(" -—") == "":
                 rep.add("WARN", "plan", f"docs/FINDINGS.md:{no}: closed recipe without {need}")
-
-
-def check_serves(repo, rep, files):
-    for path in files:
-        rel = path.relative_to(repo)
-        if rel.parts[:2] == ("docs", "reference") or path.name == "FOCUS.md":
-            head = "\n".join((files[path] or "").splitlines()[:10])
-            if not re.search(r"Serves:\s*" + GOAL_ID.pattern.removeprefix(r"\b"), head):
-                rep.add("INFO", "goal", f"{rel} has no 'Serves: G<k>' line near the top")
 
 
 def check_constraints(repo, rep, owner, have_rulings):
@@ -623,7 +614,6 @@ def main():
     ids = goal_ids(repo, rep)
     check_plan(repo, rep, ids)
     check_closed(repo, rep)
-    check_serves(repo, rep, files)
     check_constraints(repo, rep, owner, (repo / "docs" / "RULINGS.md").is_file())
     check_rulings(repo, rep, files)
     check_due(repo, rep, args.max_age, dt.date.today())

@@ -243,18 +243,13 @@ def test_structure_suggestions_are_info(repo, monkeypatch, capsys):
     plan.write_text(plan.read_text().replace("| Check docs | G1 | active |", "| Check docs | G1 | done |")
                     + "## Queue\n| Item | State |\n|---|---|\n| Tidy | next |\n")
     findings.write_text(findings.read_text() + "| Recipe tested | Result |\n|---|---|\n| A | worse |\n")
-    reference = repo / "docs/reference/notes.md"
-    reference.parent.mkdir()
-    reference.write_text("# Notes\nNo subgoal line.\n")
     report = checker.Report()
     ids = checker.goal_ids(repo, report)
     checker.check_plan(repo, report, ids)
     checker.check_closed(repo, report)
-    checker.check_serves(repo, report, {reference: reference.read_text()})
-    assert [(level, area) for level, area, _ in report.items] == [("INFO", "plan"), ("INFO", "plan"), ("INFO", "goal")]
+    assert [(level, area) for level, area, _ in report.items] == [("INFO", "plan"), ("INFO", "plan")]
     assert "state is not active" in report.items[0][2]
     assert "closed-recipes table has no 'mechanism' column" in report.items[1][2]
-    assert "no 'Serves: G<k>' line" in report.items[2][2]
     plan.write_text("# Plan\n## Now\n- **Order**: 1.\n| Item | State |\n|---|---|\n| Tidy | next |\n")
     report = checker.Report()
     checker.check_plan(repo, report, ids)

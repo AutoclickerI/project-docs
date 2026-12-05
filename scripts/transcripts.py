@@ -1,5 +1,6 @@
 """Reading Claude Code and Codex transcripts: the owner's own messages, told from an agent's by record structure."""
 import json
+import re
 import subprocess
 from contextlib import closing
 from datetime import datetime, timezone
@@ -19,6 +20,28 @@ def utc_instant(value):
     if stamp.tzinfo is None:
         raise ValueError(f"timestamp has no timezone: {value!r}")
     return stamp.astimezone(timezone.utc)
+
+
+CODEX_REPLY = re.compile(r"<send_user_message_question_reply>\s*(.*?)\s*</send_user_message_question_reply>", re.S)
+
+
+def codex_question_answers(text, source):
+    """Question/answer pairs of a Codex question-tool reply, or None for other owner text. Codex records the reply
+    as user.text, a JSON list of the agent's questions with the owner's answers in a wrapper element; an
+    unreadable reply is an error, since reading it as plain text would attribute the agent's questions to the
+    owner."""
+    if not text.lstrip().startswith("<send_user_message_question_reply"):
+        return None
+    m = CODEX_REPLY.fullmatch(text.strip())
+    try:
+        items = json.loads(m.group(1)) if m else None
+    except json.JSONDecodeError:
+        items = None
+    if not (isinstance(items, list) and items and all(
+            isinstance(item, dict) and isinstance(item.get("question"), str) and isinstance(item.get("answer"), str)
+            for item in items)):
+        raise ValueError(f"unreadable Codex question-tool reply at {source}")
+    return [dict(agent_question=item["question"], owner_answer=item["answer"]) for item in items]
 
 
 def _text(content):
