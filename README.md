@@ -31,7 +31,7 @@ Modes:
 
 The owner's goal and constraints are deliberate and bind; other words are partial evidence of intent, checked against them, with conflicts raised before acting. Decisions come due by kind: priorities and preferences 7 days after the owner last stated or confirmed them, a judgment when its measurement changes, a temporary instruction with its scope; the goal, grants and reservations stand until changed or contradicted. A due decision stays in effect until the owner answers, and the next session asks. The method also carries a contest talk's rules: aim at the hardware ceiling and report results as a fraction of it, map every stage between a change and the result, reuse before building, read official documents in full, and ask why before changing a slow, bad or expensive result.
 
-Tools: `scripts/check_docs.py` (layout, goal tree, unsourced rules, due decisions, broken links), `scripts/find_quotes.py` (the owner's own messages across transcripts), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
+Tools: `scripts/check_docs.py` (layout, goal tree, due decisions, broken links), `scripts/transcripts.py` (owner-authored transcript reader for Claude Code, Codex, and Antigravity), and the **cold read**: a fresh agent reads only the repository and states the goal, limits and its decision rights; every misreading is fixed in the docs.
 
 ## Evidence
 

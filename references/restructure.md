@@ -27,7 +27,7 @@ Use the [cold read](../SKILL.md#tools) to judge whether the boot path conveys G0
 
 Read each doc in full. Route facts by the [doc set](doc-set.md#skeletons) and apply these decisions:
 
-- Recover exact words for every attribution, from the doc's quote, then `scripts/find_quotes.py '<keyword>' --project <repo-name> --since <date>`, then `git log -S'<phrase>' -p`. Use the owner's messages or the question-tool label they selected. Treat question text, option descriptions, unchosen defaults and agent-written briefs, prompts and instructions as agent context.
+- Recover exact words for every attribution, from the doc's quote, recent transcripts (`scripts/transcripts.py` + `rg`), then `git log -S'<phrase>' -p`. Use the owner's messages or the question-tool label they selected. Treat question text, option descriptions, unchosen defaults and agent-written briefs, prompts and instructions as agent context.
 - Record sourced standing decisions in RULINGS. Ask about missing words and correct and report misattributions. Record both sides of conflicts between owner statements or with G0 and ask which reflects intent. A one-case exception leaves the standing rule in place.
 - Ask whether to keep a recorded one-time instruction or any rule lacking the owner's confirmation. Drop it unless confirmed. Propose removing ritual owner rules and retain them pending confirmation. Report each rule classification.
 - Remove requirements without an owner or external source after checking the transcripts. Record them under RULINGS' Dropped agent rules and retain useful practices in AGENTS.md only as defaults.
@@ -47,7 +47,7 @@ Use the [grill](grill.md) for unresolved questions, including uncertain hard-lim
 
 ## 7. Validate
 
-- Run `python3 scripts/check_docs.py <repo> --owner <Owner>` and fix real defects. Verify links and ruling IDs, and run a check or `--help` for each tool that read a moved doc.
+- Run `python3 scripts/check_docs.py <repo>` and fix real defects. Verify links and ruling IDs, and run a check or `--help` for each tool that read a moved doc.
 - Do the [cold read](../SKILL.md#tools) with a fresh subagent, fix misreadings and re-ask only the misread items.
 - Show the owner a table of every old CONSTRAINTS rule and its disposition (hard limit, confirmed owner rule with confirmation, merged with destination, proposed removal or dropped with reason).
 
