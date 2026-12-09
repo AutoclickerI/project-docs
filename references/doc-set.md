@@ -11,7 +11,7 @@ Start at [PLAN Now](docs/PLAN.md#now). Only [CONSTRAINTS](docs/CONSTRAINTS.md) b
 ## Practice
 - Follow PLAN Now as if the deadline is tonight (no pacing), cut its loop bottleneck first, reuse caches/OSS, measure instead of deliberating, and split independent tasks/hypotheses into parallel subagents/worktrees in priority order.
 - Re-check global + repo RESOURCES.md and live host/quota status at session start, after compaction, and before dispatch: detour immediately on transient failures (never wait), never mark temporary outages/limits permanent, and reclaim recovered hosts or reset quotas right away.
-- Update PLAN with each verdict; ask <Owner> about unresolved CONSTRAINTS boundary cases and due RULINGS.
+- Update PLAN continuously as crash-safe resume state (record todos, running jobs/worktrees/paths, and next checks before/as you act; re-prioritize on new evidence; evict completed/stale/obsolete rows and columns, moving receipts to FINDINGS/SOTA); ask <Owner> about unresolved CONSTRAINTS boundary cases and due RULINGS.
 - <Project-specific one-liners.>
 
 ## Commands
@@ -63,7 +63,7 @@ Record verbatim sourced words behind G0, ranking, confirmed rules, and settled q
 ```
 
 ### `docs/PLAN.md`
-`Now` is always first (reread after compaction) and carries the live order, critical chain, and measured edit→verify loop time. Treat deadlines as tonight (never spread work across self-set future dates). Record requests as rows before acting; launch independent or nearly-independent ready rows and hypotheses in parallel in priority order via isolated subagents/worktrees; delete finished rows; end a turn only when every open row is active/running or genuinely blocked.
+`PLAN.md` is the **crash-safe durable todo & resume state** (reread at startup, resume, and after compaction) so a session terminated at any instant resumes with zero lost progress. `Now` is always first and carries the live order, critical chain, in-flight jobs/worktrees/paths, and measured edit→verify loop time. Record active todos and in-flight state *before/as* you act (never only in conversation memory or ephemeral checklists); treat deadlines as tonight (never spread work across self-set future dates); launch independent or nearly-independent ready rows and hypotheses in parallel in priority order via isolated subagents/worktrees; **re-prioritize** whenever evidence or blockers shift; rewrite cells in place (no append-only diaries); and **immediately evict** completed, stale, superseded, or obsolete rows, sections, and columns (move durable receipts to `FINDINGS.md` and headline metrics to `SOTA.md` first). End a turn only when every open row is active/running or genuinely blocked.
 ```markdown
 # Plan
 ## Now

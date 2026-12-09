@@ -27,6 +27,12 @@ def test_check_docs_catches_real_defects(tmp_path):
     assert "live capacity numbers" in msgs
     (docs / "RESOURCES.md").write_text("# Resources\n\n## Live inventory\nHost A\n")
     assert any("live capacity numbers" in m for _, m in check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6)))
+    (docs / "PLAN.md").write_text(
+        "# Plan\n## Now\nActive.\n\n| Id | Work | State |\n|---|---|---|\n"
+        "| A | Done work | merged |\n| B | Parked work | parked |\n| C | Diary | " + ("x" * 650) + " |\n"
+    )
+    plan_msgs = "\n".join(m for _, m in check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6)))
+    assert "1 completed/settled row(s)" in plan_msgs and "1 oversized table row(s)" in plan_msgs
 
 
 def test_transcripts_owner_records_claude_codex_agy(tmp_path):

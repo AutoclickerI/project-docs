@@ -9,6 +9,8 @@ OWNER_DOCS = ("GOAL.md", "CONSTRAINTS.md", "RULINGS.md", "PLAN.md", "SOTA.md", "
 RULING_ID = re.compile(r"\bR-\d{8}-\d+\b")
 LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
 LIVE_NUM = re.compile(r"\b\d+(?:\.\d+)?\s?(?:[GTM]i?B)\b[^|\n]*\b(?:free|used|avail)|\(\d+\s?%\)|\b\d+\s+cores\b|^##\s+Live\s+(?:inventory|status)\b", re.I | re.M)
+EVICTABLE_RE = re.compile(r"^\W*(?:done|dropped|stopped|closed|landed|merged|completed?|finished|superseded|archived|fixed|shipped|retired|obsolete|non-?goal|n/a)\b", re.I)
+PLAN_CELL_WARN_CHARS = 600
 
 
 def _read(p: Path) -> str | None:
@@ -37,6 +39,26 @@ def check_repo(repo: Path, today: dt.date | None = None) -> list[tuple[str, str]
         issues.append(("ERROR", "docs/GOAL.md has no G0"))
     if (plan := _read(docs / "PLAN.md") or "") and (h2s := re.findall(r"^##\s+(.+)$", plan, re.M)) and not h2s[0].lower().startswith("now"):
         issues.append(("ERROR", f"docs/PLAN.md first ## section is '{h2s[0]}', expected 'Now'"))
+    if plan:
+        evictable, bloated, hdr = 0, 0, None
+        for ln in plan.splitlines():
+            if not ln.lstrip().startswith("|"):
+                hdr = None
+                continue
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", ln.strip().strip("|"))]
+            if hdr is None:
+                hdr = cells
+            elif len(cells) == len(hdr) and not all(set(c) <= set("-: ") for c in cells):
+                row = dict(zip(hdr, cells))
+                st = next((row[k].strip() for k in ("State", "Status", "Standing", "Prio") if k in row and row[k].strip()), "")
+                if st and EVICTABLE_RE.match(st):
+                    evictable += 1
+                if any(len(c) > PLAN_CELL_WARN_CHARS for c in cells):
+                    bloated += 1
+        if evictable:
+            issues.append(("WARN", f"docs/PLAN.md has {evictable} completed/settled row(s) — evict done/stale/obsolete items (move receipts to FINDINGS.md/SOTA.md)"))
+        if bloated:
+            issues.append(("WARN", f"docs/PLAN.md has {bloated} oversized table row(s) (>{PLAN_CELL_WARN_CHARS} chars/cell) — rewrite cells in place and move history to FINDINGS.md"))
     if LIVE_NUM.search(_read(docs / "RESOURCES.md") or ""):
         issues.append(("WARN", "docs/RESOURCES.md appears to contain live capacity numbers"))
 
