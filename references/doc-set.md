@@ -10,6 +10,7 @@ Start at [PLAN Now](docs/PLAN.md#now). Only [CONSTRAINTS](docs/CONSTRAINTS.md) b
 
 ## Practice
 - Follow PLAN Now as if the deadline is tonight (no pacing), cut its loop bottleneck first, reuse caches/OSS, measure instead of deliberating, and split independent tasks/hypotheses into parallel subagents/worktrees in priority order.
+- Re-check global + repo RESOURCES.md and live host/quota status at session start, after compaction, and before dispatch: detour immediately on transient failures (never wait), never mark temporary outages/limits permanent, and reclaim recovered hosts or reset quotas right away.
 - Update PLAN with each verdict; ask <Owner> about unresolved CONSTRAINTS boundary cases and due RULINGS.
 - <Project-specific one-liners.>
 
@@ -104,7 +105,7 @@ Keep measured quantities, resource-use receipts, exact negative recipes (never m
 ```
 
 ### `docs/RESOURCES.md`
-Allowances only (inherit global defaults; cite `R-id` or external source for overrides; never put live free-RAM/disk numbers here).
+Allowances and standing exclusions only (inherit global defaults; cite `R-id` or external source for overrides; never put live free-RAM/disk numbers, current quota states, or temporary outages/busy hosts here or in `PLAN.md`/`FINDINGS.md`). Treat host failures and quota caps as transient: detour immediately to another healthy host or account (never wait), never mark them permanently unusable, and re-check global + repo `RESOURCES.md` plus live host/quota tools at session start, after compaction, and before dispatch so recovered hosts, freed GPUs, and reset quotas/tickets are reclaimed right away.
 ```markdown
 # Resources
 Inherit global servers and models. No project overrides.

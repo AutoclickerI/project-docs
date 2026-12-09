@@ -8,7 +8,7 @@ from pathlib import Path
 OWNER_DOCS = ("GOAL.md", "CONSTRAINTS.md", "RULINGS.md", "PLAN.md", "SOTA.md", "FINDINGS.md", "RESOURCES.md")
 RULING_ID = re.compile(r"\bR-\d{8}-\d+\b")
 LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
-LIVE_NUM = re.compile(r"\b\d+(?:\.\d+)?\s?(?:[GTM]i?B)\b[^|\n]*\b(?:free|used|avail)|\(\d+\s?%\)|\b\d+\s+cores\b", re.I)
+LIVE_NUM = re.compile(r"\b\d+(?:\.\d+)?\s?(?:[GTM]i?B)\b[^|\n]*\b(?:free|used|avail)|\(\d+\s?%\)|\b\d+\s+cores\b|^##\s+Live\s+(?:inventory|status)\b", re.I | re.M)
 
 
 def _read(p: Path) -> str | None:

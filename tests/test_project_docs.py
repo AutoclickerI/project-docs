@@ -25,6 +25,8 @@ def test_check_docs_catches_real_defects(tmp_path):
     assert "dangling ruling ID R-20261206-99" in msgs
     assert "R-20261101-1 (preference) due" in msgs
     assert "live capacity numbers" in msgs
+    (docs / "RESOURCES.md").write_text("# Resources\n\n## Live inventory\nHost A\n")
+    assert any("live capacity numbers" in m for _, m in check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6)))
 
 
 def test_transcripts_owner_records_claude_codex_agy(tmp_path):
