@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Lean structural checker for a project-docs repository (run on demand; evidence, not a gate)."""
-import datetime as dt
 import re
 import sys
 from pathlib import Path
 
-OWNER_DOCS = ("GOAL.md", "CONSTRAINTS.md", "RULINGS.md", "PLAN.md", "SOTA.md", "FINDINGS.md", "RESOURCES.md")
-RULING_ID = re.compile(r"\bR-\d{8}-\d+\b")
+OWNER_DOCS = ("GOAL.md", "CONSTRAINTS.md", "PLAN.md", "SOTA.md", "FINDINGS.md", "RESOURCES.md")
 LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
 LIVE_NUM = re.compile(r"\b\d+(?:\.\d+)?\s?(?:[GTM]i?B)\b[^|\n]*\b(?:free|used|avail)|\(\d+\s?%\)|\b\d+\s+cores\b|^##\s+Live\s+(?:inventory|status)\b", re.I | re.M)
 EVICTABLE_RE = re.compile(r"^\W*(?:done|dropped|stopped|closed|landed|merged|completed?|finished|superseded|archived|fixed|shipped|retired|obsolete|non-?goal|n/a)\b", re.I)
@@ -17,8 +15,7 @@ def _read(p: Path) -> str | None:
     return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else None
 
 
-def check_repo(repo: Path, today: dt.date | None = None) -> list[tuple[str, str]]:
-    today = today or dt.date.today()
+def check_repo(repo: Path) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     agents = _read(repo / "AGENTS.md")
     if agents is None:
@@ -62,26 +59,10 @@ def check_repo(repo: Path, today: dt.date | None = None) -> list[tuple[str, str]
     if LIVE_NUM.search(_read(docs / "RESOURCES.md") or ""):
         issues.append(("WARN", "docs/RESOURCES.md appears to contain live capacity numbers"))
 
-    rulings = _read(docs / "RULINGS.md") or ""
-    defined_ids = set(re.findall(r"^##\s+(R-\d{8}-\d+)\b", rulings, re.M))
-    for blk in re.split(r"(?=^##\s+R-\d{8}-\d+)", rulings, flags=re.M):
-        if not (m_id := re.match(r"^##\s+(R-\d{8}-\d+)", blk)):
-            continue
-        kind = (re.search(r"^\s*-\s*Kind:\s*(\w+)", blk, re.M) or [None, ""])[1].lower()
-        if kind in ("priority", "preference"):
-            dates = re.findall(r"\b(20\d\d-\d\d-\d\d)\b", "\n".join(l for l in blk.splitlines() if "Confirmed:" in l) or blk)
-            if dates and (today - max(dt.date.fromisoformat(d) for d in dates)).days > 7:
-                issues.append(("WARN", f"docs/RULINGS.md {m_id.group(1)} ({kind}) due for review (last {max(dates)})"))
 
     md_files = ([repo / "AGENTS.md"] if (repo / "AGENTS.md").is_file() else []) + (sorted(docs.rglob("*.md")) if docs.is_dir() else [])
     for p in md_files:
         txt, rel = _read(p) or "", p.relative_to(repo).as_posix()
-        for ln in txt.splitlines():
-            if rel == "docs/RULINGS.md" and re.search(r"\b(?:dropped|superseded)\b", ln, re.I):
-                continue
-            for rid in sorted(set(RULING_ID.findall(ln))):
-                if defined_ids and rid not in defined_ids:
-                    issues.append(("ERROR", f"{rel}: dangling ruling ID {rid}"))
         for raw in LINK_RE.findall(txt):
             if "://" in raw or raw.startswith(("#", "mailto:")):
                 continue

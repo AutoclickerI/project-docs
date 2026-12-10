@@ -1,5 +1,4 @@
 """Tests for lean project-docs scripts (check_docs.py and transcripts.py)."""
-import datetime as dt
 import json
 from pathlib import Path
 import sys
@@ -17,21 +16,19 @@ def test_check_docs_catches_real_defects(tmp_path):
     for name in check_docs.OWNER_DOCS:
         (docs / name).write_text(f"# {name}\n")
     (docs / "GOAL.md").write_text("# Goal\n## G0\nShip fast.\n")
-    (docs / "PLAN.md").write_text("# Plan\n## Now\nWork [R-20261206-99](RULINGS.md)\n")
-    (docs / "RULINGS.md").write_text("# Rulings\n## R-20261101-1\n- Kind: preference\n- Confirmed: 2026-11-01\n")
+    (docs / "PLAN.md").write_text("# Plan\n## Now\nWork [gone](MISSING.md)\n")
     (docs / "RESOURCES.md").write_text("# Resources\n50 GB free\n")
-    issues = check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6))
+    issues = check_docs.check_repo(tmp_path)
     msgs = "\n".join(m for _, m in issues)
-    assert "dangling ruling ID R-20261206-99" in msgs
-    assert "R-20261101-1 (preference) due" in msgs
+    assert "broken link (MISSING.md)" in msgs
     assert "live capacity numbers" in msgs
     (docs / "RESOURCES.md").write_text("# Resources\n\n## Live inventory\nHost A\n")
-    assert any("live capacity numbers" in m for _, m in check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6)))
+    assert any("live capacity numbers" in m for _, m in check_docs.check_repo(tmp_path))
     (docs / "PLAN.md").write_text(
         "# Plan\n## Now\nActive.\n\n| Id | Work | State |\n|---|---|---|\n"
         "| A | Done work | merged |\n| B | Parked work | parked |\n| C | Diary | " + ("x" * 650) + " |\n"
     )
-    plan_msgs = "\n".join(m for _, m in check_docs.check_repo(tmp_path, today=dt.date(2026, 12, 6)))
+    plan_msgs = "\n".join(m for _, m in check_docs.check_repo(tmp_path))
     assert "1 completed/settled row(s)" in plan_msgs and "1 oversized table row(s)" in plan_msgs
 
 
