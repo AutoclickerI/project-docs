@@ -1,6 +1,6 @@
 ---
 name: project-docs
-description: Set up, restructure or maintain docs around a repository's one goal. Use when a project starts, docs drift or bloat, agents misread intent, invent limits or work conservatively, or the owner steers the goal, priorities or limits.
+description: "Use when initializing, auditing, or fixing repo docs."
 metadata:
   short-description: Keep project docs aligned with the owner's goal
 ---
