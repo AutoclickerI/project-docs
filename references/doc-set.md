@@ -15,9 +15,11 @@ Start at [PLAN Now](docs/PLAN.md#now). Only [CONSTRAINTS](docs/CONSTRAINTS.md) b
 - <Project-specific one-liners.>
 
 ## Commands
-- Build: `<cmd>` | Screen: `<small fast check>` | Final: `<frozen-logic run>` | Ledger: `<path>`
+- Build (`T0`): `<instant lint/typecheck/single-target compile>`
+- Screen (`T1` / `T2`): `<seconds micro-bench/unit slice>` | `<minutes targeted suite>` (state **proxy honesty**: what could pass T1/T2 and still fail T3)
+- Final (`T3`): `<frozen-logic clean end-to-end cert>` | Ledger: `<path>`
 ```
-Wrap runs in one append-only JSONL ledger (time, commit, config key, replicate, tier `screen|confirm|final`, cost, metric, verdict, artifact); refuse duplicate `(key, replicate, tier)` unless overridden with reason.
+Treat existing scorers/benchmarks as read-only (never weaken tests to pass; when writing a new scorer, break one line once to prove it catches regressions). Wrap runs in one append-only JSONL ledger (time, commit, config key, replicate, tier `screen|confirm|final`, cost, metric, verdict, artifact); refuse duplicate `(key, replicate, tier)` unless overridden with reason.
 
 ### `docs/GOAL.md`
 ```markdown
@@ -78,11 +80,11 @@ Standalone PI dashboard: reading it alone shows ceiling %, gap, active HW/ETA, a
 ## Baseline & Current best
 <Reference & best receipts, dates, conditions.>
 ## Comparisons / Prior work
-| Method/Work | Conditions/Relevance | Result/Reused? | Evidence |
+| Method/Work | Conditions/Relevance | Transfer (`CLONE/ADOPT` / `ADAPT` / `CLEAN-ROOM` / `BUILD` + disqualifying bottleneck) | Evidence |
 ```
 
 ### `docs/FINDINGS.md`
-Keep measured quantities, resource-use receipts, exact negative recipes (never mechanism-wide closures), and non-obvious failure causes.
+Keep measured quantities, resource-use receipts, exact negative recipes (never mechanism-wide closures), non-obvious failure causes, and explicit **Not verified** boundaries so partial screens never read as full certification.
 ```markdown
 # Findings
 | Quantity | Value ± uncertainty | Scope | Class (measured/static/model/official) | Receipt |
@@ -103,3 +105,4 @@ Inherit global servers and models. No project overrides.
 - `docs/reference/environment.md`: fastest setup, caches/seeds, inventory, external consumer files.
 - `docs/reference/style.md`: template, language/register, fixed terms, banned phrases, argument spine, 1-pass review rule.
 - `FOCUS.md` (per parallel lane): `State`, `Next step`, `Its check`, `Resources`, `Blocker`.
+- **Post-plateau fan-out (opt-in past a plateau only):** run 3–4 orthogonal worktrees (external SOTA transfer, representation reformulation, low-level/HW bypass, Move-37 wild card); each writes a compact summary in scratch/worktree (mechanism, T1/T2 delta, asymptotic wall, repro—never repo root); a fresh-context recombinator reads only those summaries and the read-only scorer before T3 promotion.

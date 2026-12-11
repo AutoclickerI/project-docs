@@ -16,7 +16,7 @@ A fresh agent knows only what the repo's docs say: carry the project's one goal 
 3. **Steers are evidence, not records:** Check a steer against `G0`, `CONSTRAINTS`, and measurements, warn with evidence if it conflicts, then change the owning doc or code. Newer words replace older ones; transcripts and git keep the history.
 4. **Boot at `AGENTS.md` + `PLAN.md` Now:** `PLAN.md` is crash-safe state: record running jobs, worktrees and next checks before acting, rewrite rows in place, and delete done or stale rows.
 5. **Aim at the ceiling:** Compute the physical/grader ceiling from datasheets or scoring formulas, report results as a fraction of it, and attack the largest gap (spend slack under grader thresholds; ignore ungraded targets).
-6. **Widen, reuse, then rank & fan out:** Map the full pipeline (incl. dropping default gates/reruns), reuse OSS/papers/official stacks first, measure instead of deliberating, and rank levers by gap-closure potential / test cost. Test independent top-ranked hypotheses in parallel (screen coarse-to-fine, never serially when separable), freeze logic before final runs, and close only verified recipes (not mechanisms).
+6. **Widen, reuse, then rank & fan out:** Map the full pipeline (incl. dropping default gates/reruns), reuse OSS/papers/official stacks first (`CLONE/ADOPT`, `ADAPT`, `CLEAN-ROOM`, or `BUILD` with a concrete disqualifying bottleneck), measure instead of deliberating, and rank levers by gap-closure potential / test cost. Screen coarse-to-fine on two axes (**current T1 score × asymptotic ceiling**, so unpolished clean-slate prototypes aren't killed by tuned legacy baselines); run independent top-ranked hypotheses in parallel; save orthogonal multi-branch swarms + fresh-context recombination for **post-plateau** stalls only. Freeze logic before final runs, state proxy gaps and what was not verified, and close only verified recipes (not mechanisms).
 7. **Single source, no archives, replace don't add:** Keep current facts in their owning doc; keep history only while it prevents a repeat. A change lands by replacing what it beats and deleting the loser: no default-off alternatives, fallbacks, or appended rule logs. ([doc-set](references/doc-set.md))
 
 ## Modes
@@ -29,5 +29,5 @@ A fresh agent knows only what the repo's docs say: carry the project's one goal 
 ## Tools
 
 - `python3 scripts/check_docs.py <repo>` — structural check (boot links, `G0`, `PLAN Now`, broken links, PLAN bloat).
-- `scripts/transcripts.py` (`owner_records(path)`) — extract owner-authored messages from Claude Code, Codex, and Antigravity JSONL transcripts.
+- `scripts/transcripts.py` (`owner_records(path)`) — extract owner-authored messages from Claude Code, Codex, Antigravity JSONL transcripts, and Hermes SQLite session DBs.
 - **Cold read:** After `init`/`restructure`, give a fresh agent only the repo and test paired concrete situations (grant vs reservation, hard limit, excluded vs down host, owner hold vs better path, conflicting prompt). Fix the exact sentence behind any misreading and re-test only misread items.
