@@ -9,7 +9,7 @@ A skill for keeping a research or engineering repository's docs aligned with the
 - `references/grill.md` — question-tool interview rules and question bank.
 - `references/restructure.md` — 8-step workflow for cleaning up existing repos.
 - `scripts/check_docs.py` — structural checker for links, `G0`, `PLAN Now`, and PLAN bloat.
-- `scripts/transcripts.py` — extracts owner-authored messages from Claude Code, Codex, and Antigravity JSONL transcripts.
+- `scripts/transcripts.py` — extracts owner-authored messages from Claude Code, Codex and Antigravity transcripts and Hermes session databases.
 
 ## Usage
 

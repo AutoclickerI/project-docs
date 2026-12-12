@@ -64,7 +64,7 @@ Updated <date>.
 - **In flight / Parked:** <lane/SHA + resume condition>.
 
 ## Levers
-| Lever | Stage | Potential (basis) | Cost | Standing |
+| Candidate | Measured gap | Attainable gain and basis | Next test or reason to revisit | Cost |
 ## Ranked work
 | Rank | Id | Serves | Work | Done when | Who | State |
 ## Open questions
@@ -78,18 +78,18 @@ Standalone PI dashboard: reading it alone shows ceiling %, gap, active HW/ETA, a
 ## PI Snapshot
 | Ceiling (bound) | Current best (% of bound) | Largest gap | Active hardware / ETA | Waiting on <Owner> |
 ## Baseline & Current best
-<Reference & best receipts, dates, conditions.>
+<Matched end-to-end results, dates, conditions and receipts. Label projections separately.>
 ## Comparisons / Prior work
 | Method/Work | Conditions/Relevance | Transfer (`CLONE/ADOPT` / `ADAPT` / `CLEAN-ROOM` / `BUILD` + disqualifying bottleneck) | Evidence |
 ```
 
 ### `docs/FINDINGS.md`
-Keep measured quantities, resource-use receipts, exact negative recipes (never mechanism-wide closures), non-obvious failure causes, and explicit **Not verified** boundaries so partial screens never read as full certification.
+Record what was measured, its cost and what remains unverified. Limit negative conclusions to the assumptions the test or bound covered.
 ```markdown
 # Findings
 | Quantity | Value ± uncertainty | Scope | Class (measured/static/model/official) | Receipt |
-## Closed recipes
-| Recipe tested | Result | Mechanism | Leaves open | Receipt |
+## Negative results
+| Implementation tested | Result and cause | What it rules out | What remains open | Receipt |
 ## Failures
 | Symptom | Cause | Avoid / fix | Cost | Receipt |
 ```
@@ -105,4 +105,4 @@ Inherit global servers and models. No project overrides.
 - `docs/reference/environment.md`: fastest setup, caches/seeds, inventory, external consumer files.
 - `docs/reference/style.md`: template, language/register, fixed terms, banned phrases, argument spine, 1-pass review rule.
 - `FOCUS.md` (per parallel lane): `State`, `Next step`, `Its check`, `Resources`, `Blocker`.
-- **Post-plateau fan-out (opt-in past a plateau only):** run 3–4 orthogonal worktrees (external SOTA transfer, representation reformulation, low-level/HW bypass, Move-37 wild card); each writes a compact summary in scratch/worktree (mechanism, T1/T2 delta, asymptotic wall, repro—never repo root); a fresh-context recombinator reads only those summaries and the read-only scorer before T3 promotion.
+- **Post-plateau fan-out (opt-in past a plateau only):** run 3–4 orthogonal worktrees (external SOTA transfer, representation reformulation, low-level/HW bypass, Move-37 wild card); each writes a compact summary in scratch/worktree (mechanism, T1/T2 delta, asymptotic wall, repro—never repo root); a fresh-context recombinator reads only those summaries and the read-only scorer before T3 validation.
