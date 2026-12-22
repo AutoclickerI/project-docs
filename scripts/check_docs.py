@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lean structural checker for a project-docs repository (evidence, not a gate)."""
+"""Lean structural & anti-bloat checker for a project-docs repository."""
 import argparse
 from datetime import date
 import re
@@ -7,20 +7,32 @@ import subprocess
 import sys
 from pathlib import Path
 
-LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
+LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+BACKTICK_MD_RE = re.compile(r"`([^`\n]+\.md(?:#[^`\n]*)?)`")
+FENCE_RE = re.compile(r"```.*?```", re.S)
 EVICTABLE_RE = re.compile(r"^\W*(?:done|dropped|stopped|closed|landed|merged|completed?|finished|superseded|archived|fixed|shipped|retired|obsolete|non-?goal|n/a)\b", re.I)
 EXPIRES_RE = re.compile(r"\bExpires:\s*(\d{4}-\d{2}-\d{2})\b", re.I)
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 FROZEN_RE = re.compile(r"\b(?:frozen|never reopen|invariant)\b", re.I)
 PERSONAL_HOME_RE = re.compile(r"(?:/home/[a-zA-Z0-9._-]+/|/Users/[a-zA-Z0-9._-]+/|[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+\\)")
+EPHEMERAL_TMP_LINK_RE = re.compile(r"^(?:/tmp/|~/tmp/|/home/[^/\s]+/tmp/|/Users/[^/\s]+/tmp/)")
+ABS_USER_LINK_RE = re.compile(r"^(?:/home/|/Users/|[A-Za-z]:[\\/])")
+# Word-boundary dump/archive tokens (avoids false positives like `topology.md`).
+FORBIDDEN_REF_NAME_RE = re.compile(
+    r"(?:^|[_-])(?:archive|archived|logs?|dump|raw|diary|scratch|old|legacy)(?:$|[_.-])|\b20\d{6}\b",
+    re.I,
+)
 CLOSED_STALE_DAYS = 14
 LINE_BUDGETS = (
-    ("AGENTS.md", 40),
+    ("AGENTS.md", 30),
     ("docs/PLAN.md", 120),
     ("docs/CONSTRAINTS.md", 120),
     ("docs/SOTA.md", 60),
     ("docs/FINDINGS.md", 250),
 )
+REF_MAX_FILES = 12
+REF_MAX_FILE_LINES = 300
+REF_MAX_TOTAL_LINES = 2000
 
 
 def _read(p: Path) -> str | None:
@@ -29,6 +41,10 @@ def _read(p: Path) -> str | None:
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def _strip_fences(text: str) -> str:
+    return FENCE_RE.sub("", text)
 
 
 def _check_git(repo: Path) -> list[tuple[str, str]]:
@@ -54,7 +70,75 @@ def _check_git(repo: Path) -> list[tuple[str, str]]:
     return issues
 
 
-def check_repo(repo: Path, *, check_git: bool = False, today: date | None = None) -> list[tuple[str, str]]:
+def _ref_snapshot_at_commit(repo: Path, base_ref: str) -> dict[str, int] | None:
+    """Return ``{rel_path: line_count}`` for ``docs/reference/**/*.md`` at ``base_ref``, or None if unavailable."""
+    ls = _git(repo, "ls-tree", "-r", "--name-only", base_ref, "docs/reference")
+    if ls.returncode != 0:
+        return None
+    snap: dict[str, int] = {}
+    for rel in ls.stdout.splitlines():
+        if not rel.endswith(".md"):
+            continue
+        blob = _git(repo, "show", f"{base_ref}:{rel}")
+        if blob.returncode == 0:
+            snap[rel] = len(blob.stdout.splitlines())
+    return snap
+
+
+def _check_ref_ratchet(repo: Path, cur_refs: dict[str, int], base_ref: str) -> list[tuple[str, str]]:
+    """Independently ratchet file count, aggregate lines, and each file's excess lines against base_ref."""
+    issues: list[tuple[str, str]] = []
+    base = _ref_snapshot_at_commit(repo, base_ref)
+    if base is None:
+        return issues
+    cur_count, base_count = len(cur_refs), len(base)
+    if cur_count > REF_MAX_FILES and cur_count > base_count:
+        issues.append(("ERROR", f"ratchet({base_ref}): docs/reference/ file count grew {base_count} -> {cur_count} (limit ≤{REF_MAX_FILES})"))
+    cur_tot, base_tot = sum(cur_refs.values()), sum(base.values())
+    if cur_tot > REF_MAX_TOTAL_LINES and cur_tot > base_tot:
+        issues.append(("ERROR", f"ratchet({base_ref}): docs/reference/ total lines grew {base_tot} -> {cur_tot} (limit ≤{REF_MAX_TOTAL_LINES})"))
+    for rel, n in sorted(cur_refs.items()):
+        if n > REF_MAX_FILE_LINES and n > base.get(rel, 0):
+            issues.append(("ERROR", f"ratchet({base_ref}): {rel} grew {base.get(rel, 0)} -> {n} lines (limit ≤{REF_MAX_FILE_LINES})"))
+    return issues
+
+
+def _reachable_refs(repo: Path, docs: Path, ref_files: list[Path]) -> set[Path]:
+    """Graph reachability from AGENTS.md and top-level docs/*.md via links or backtick .md paths."""
+    ref_set = {p.resolve() for p in ref_files}
+    roots = ([repo / "AGENTS.md"] if (repo / "AGENTS.md").is_file() else []) + (
+        sorted(p for p in docs.glob("*.md") if p.is_file()) if docs.is_dir() else []
+    )
+    visited: set[Path] = set()
+    queue: list[Path] = [p.resolve() for p in roots]
+    while queue:
+        src = queue.pop(0)
+        if src in visited or not src.is_file():
+            continue
+        visited.add(src)
+        txt = _strip_fences(_read(src) or "")
+        raw_targets = LINK_RE.findall(txt) + BACKTICK_MD_RE.findall(txt)
+        for raw in raw_targets:
+            if "://" in raw or raw.startswith(("#", "mailto:")):
+                continue
+            target = raw.split("#", 1)[0].split("?", 1)[0]
+            if not target:
+                continue
+            for base_dir in (src.parent, repo, docs):
+                cand = (base_dir / target).resolve()
+                if cand in ref_set and cand not in visited:
+                    queue.append(cand)
+                    break
+    return visited & ref_set
+
+
+def check_repo(
+    repo: Path,
+    *,
+    check_git: bool = False,
+    ratchet_base: str | None = None,
+    today: date | None = None,
+) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     now_day = today or date.today()
     if (agents := _read(repo / "AGENTS.md")) is None:
@@ -72,9 +156,15 @@ def check_repo(repo: Path, *, check_git: bool = False, today: date | None = None
         issues.append(("WARN", "docs/RESOURCES.md duplicates centralized resource config — move repo-local paths to docs/reference/environment.md and delete"))
     if (goal := _read(docs / "GOAL.md") or "") and not re.search(r"\bG0\b", goal):
         issues.append(("ERROR", "docs/GOAL.md has no G0"))
-    if (plan := _read(docs / "PLAN.md") or "") and (h2s := re.findall(r"^##\s+(.+)$", plan, re.M)) and not h2s[0].lower().startswith("now"):
-        issues.append(("ERROR", f"docs/PLAN.md first ## section is '{h2s[0]}', expected 'Now'"))
-    if plan:
+
+    plan = _read(docs / "PLAN.md")
+    if docs.is_dir() and plan is None:
+        issues.append(("ERROR", "missing docs/PLAN.md (required crash-safe live state with ## Now)"))
+    elif plan is not None:
+        h2s = re.findall(r"^##\s+(.+)$", plan, re.M)
+        if not h2s or not h2s[0].lower().startswith("now"):
+            found = f"'{h2s[0]}'" if h2s else "none"
+            issues.append(("ERROR", f"docs/PLAN.md first ## section is {found}, expected 'Now'"))
         evictable, hdr = 0, None
         for ln in plan.splitlines():
             if not ln.lstrip().startswith("|"):
@@ -134,16 +224,49 @@ def check_repo(repo: Path, *, check_git: bool = False, today: date | None = None
 
     for rel, limit in LINE_BUDGETS:
         if (txt := _read(repo / rel)) is not None and (n := len(txt.splitlines())) > limit:
-            issues.append(("WARN", f"{rel} is {n} lines (budget ≤{limit}) — compact and move raw tables to docs/reference/"))
+            issues.append(("WARN", f"{rel} is {n} lines (budget ≤{limit}) — compact and keep raw logs/tables as data artifacts with commit:path receipts"))
+
+    # Bounded docs/reference/ anti-bloat checks
+    ref_dir = docs / "reference"
+    if ref_dir.is_dir():
+        ref_files = sorted(ref_dir.rglob("*.md"))
+        ref_counts = {p.relative_to(repo).as_posix(): len((_read(p) or "").splitlines()) for p in ref_files}
+        if len(ref_files) > REF_MAX_FILES:
+            issues.append(("WARN", f"docs/reference/ has {len(ref_files)} files (budget ≤{REF_MAX_FILES}) — prune stale/superseded docs; git keeps history"))
+        tot_ref = sum(ref_counts.values())
+        if tot_ref > REF_MAX_TOTAL_LINES:
+            issues.append(("WARN", f"docs/reference/ totals {tot_ref} lines (budget ≤{REF_MAX_TOTAL_LINES}) — move raw logs/tables out of Markdown"))
+        for p in ref_files:
+            rel = p.relative_to(repo).as_posix()
+            n = ref_counts[rel]
+            if n > REF_MAX_FILE_LINES:
+                issues.append(("WARN", f"{rel} is {n} lines (budget ≤{REF_MAX_FILE_LINES}) — compact or store raw data outside docs/"))
+            if FORBIDDEN_REF_NAME_RE.search(p.stem):
+                issues.append(("WARN", f"{rel}: archive/log/dated dump filename — commit history in git and delete Markdown dump"))
+        reachable = _reachable_refs(repo, docs, ref_files)
+        for p in ref_files:
+            if p.resolve() not in reachable:
+                issues.append(("WARN", f"{p.relative_to(repo).as_posix()}: unreachable orphan reference doc (not linked from AGENTS.md or top-level docs)"))
+        if ratchet_base:
+            issues.extend(_check_ref_ratchet(repo, ref_counts, ratchet_base))
 
     md_files = ([repo / "AGENTS.md"] if (repo / "AGENTS.md").is_file() else []) + (sorted(docs.rglob("*.md")) if docs.is_dir() else [])
     for p in md_files:
-        txt, rel = _read(p) or "", p.relative_to(repo).as_posix()
+        txt, rel = _strip_fences(_read(p) or ""), p.relative_to(repo).as_posix()
         for raw in LINK_RE.findall(txt):
             if "://" in raw or raw.startswith(("#", "mailto:")):
                 continue
             target = raw.split("#", 1)[0].split("?", 1)[0]
-            if target and not (p.parent / target).exists():
+            if not target:
+                continue
+            if EPHEMERAL_TMP_LINK_RE.match(target):
+                issues.append(("ERROR", f"{rel}: ephemeral tmp link ({raw})"))
+            elif ABS_USER_LINK_RE.match(target):
+                if Path(target).exists():
+                    issues.append(("WARN", f"{rel}: non-portable absolute link ({raw})"))
+                else:
+                    issues.append(("ERROR", f"{rel}: broken link ({raw})"))
+            elif not (p.parent / target).exists():
                 issues.append(("ERROR", f"{rel}: broken link ({raw})"))
 
     if check_git:
@@ -155,8 +278,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="check_docs.py", description=__doc__)
     ap.add_argument("repo", help="repository path to check")
     ap.add_argument("--git", action="store_true", help="also warn on extra non-main branches and unharvested worktrees")
+    ap.add_argument("--ratchet", nargs="?", const="HEAD", default=None, metavar="BASE",
+                    help="fail with ERROR if docs/reference/ file count, total lines, or any oversized file grew vs BASE (default: HEAD)")
     o = ap.parse_args(argv)
-    issues = check_repo(Path(o.repo).resolve(), check_git=o.git)
+    issues = check_repo(Path(o.repo).resolve(), check_git=o.git, ratchet_base=o.ratchet)
     for lvl, msg in issues:
         print(f"{lvl}: {msg}")
     errs = sum(1 for lvl, _ in issues if lvl == "ERROR")

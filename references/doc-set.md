@@ -81,7 +81,7 @@ Standalone snapshot: reading it alone shows ceiling %, current best, largest gap
 ```
 
 ### `docs/FINDINGS.md` (`≤250L`, *research / optimization / contest repos*)
-Load-bearing measurements and receipts; push raw tables/logs to `docs/reference/`. Scope every negative conclusion via `Reopen if` so changed gates, hardware, or models auto-reopen killed ideas instead of burying them permanently.
+Load-bearing measurements and receipts. Raw logs, sweep dumps, and bulk tables belong in data storage or git commits (cited by `commit:path` + `sha256`), never as unbounded Markdown dumps in `docs/reference/`. Scope every negative conclusion via `Reopen if` so changed gates, hardware, or models auto-reopen killed ideas instead of burying them permanently.
 ```markdown
 # Findings
 | Quantity | Value ± uncertainty | Scope | Class (measured/static/model/official) | Receipt |
@@ -91,7 +91,8 @@ Load-bearing measurements and receipts; push raw tables/logs to `docs/reference/
 | Symptom | Cause | Avoid / fix | Receipt |
 ```
 
-### Optional `docs/reference/` & `FOCUS.md`
+### Optional `docs/reference/` (`≤12` files, `≤300L/file`, `≤2,000L` total) & `FOCUS.md`
+Keep only current, topic-named docs someone needs in order to act (every file reachable from `AGENTS.md` or a top-level doc; never create `archive-*`, `*_logs.md`, `*_dump.md`, or `*_legacy.md` files—commit and push history in `git` instead):
 - `docs/reference/environment.md`: repo-local setup, build/test commands, caches/seeds, and data paths (never duplicate shared host tables or quota policies here).
 - `docs/reference/style.md`: writing template, language/register, fixed terms, and review rules.
 - `FOCUS.md` (per parallel lane): `State`, `Next step`, `Its check`, `Blocker`.

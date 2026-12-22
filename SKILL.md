@@ -21,9 +21,10 @@ Choose the lightest archetype that fits the repo—never scaffold empty ceremony
 - **Research / optimization / contest** (adds to Standard):
   - **`docs/GOAL.md`**: single objective (`G0`), scoring/target, and ranked subgoals. **Never edit without explicit owner instruction.**
   - **`docs/SOTA.md`** (`≤60L`): current verified best vs physical/grader ceiling and largest remaining gap.
-  - **`docs/FINDINGS.md`** (`≤250L`): load-bearing measurements and negative receipts (`Reopen if` on closed recipes); push raw tables to `docs/reference/`.
+  - **`docs/FINDINGS.md`** (`≤250L`): load-bearing measurements and negative receipts (`Reopen if` on closed recipes). Raw logs, sweep dumps, and bulk tables are **data artifacts** (keep in `results/`, external storage, or git commits and cite `commit:path` + `sha256`—never dump raw logs/tables into `docs/reference/`).
+  - **`docs/reference/`** (bounded): current, topic-named operational/design docs needed to act (`≤12` files, `≤300L/file`, `≤2,000L` total, every file reachable from `AGENTS.md` or a top-level doc, zero `archive-*` / `*_logs.md` / `*_dump.md` files).
 
-**Never keep in a repo:** `docs/RULINGS.md` (duplicates `CONSTRAINTS.md`) or per-repo `docs/RESOURCES.md` (shared servers, exclusions, paths, and quota policies belong in centralized external config such as `$XDG_CONFIG_HOME/resources/`, never duplicated in repo docs or client memory).
+**Never keep in a repo:** `docs/RULINGS.md` (duplicates `CONSTRAINTS.md`), per-repo `docs/RESOURCES.md` (shared servers, exclusions, paths, and quota policies belong in centralized external config such as `$XDG_CONFIG_HOME/resources/`, never duplicated in repo docs or client memory), or archive/log Markdown dumps (`git` keeps history).
 
 ## Modes
 
@@ -33,6 +34,6 @@ Choose the lightest archetype that fits the repo—never scaffold empty ceremony
 
 ## Tools & Cold-Read Check
 
-- `python3 scripts/check_docs.py [--git] <repo>` — checks broken links, `CLAUDE.md` shadowing, `G0` presence (when `GOAL.md` exists), `PLAN.md` `## Now`, un-evicted done rows, line-count budgets, duplicate `RULINGS.md` / `RESOURCES.md`, expired `Expires:` constraints, stale closed findings, and (with `--git`) unmerged/merged extra branches and stale worktrees.
+- `python3 scripts/check_docs.py [--git] [--ratchet [BASE]] <repo>` — checks broken links, absolute/home/tmp link targets, `CLAUDE.md` shadowing, `AGENTS.md` (`≤30L`), required `docs/PLAN.md` (`## Now`), un-evicted done rows, `docs/reference/` budgets (`≤12` files, `≤300L/file`, `≤2,000L` total), forbidden archive/log dump filenames, unreachable orphan reference docs, duplicate `RULINGS.md` / `RESOURCES.md`, expired `Expires:` constraints, stale closed findings, independent growth ratcheting (`--ratchet`), and (with `--git`) stale branches/worktrees.
 - `scripts/transcripts.py` (`owner_records(path)`) — extracts owner-authored messages from Claude Code, Codex, Antigravity JSONL transcripts, and Hermes SQLite DBs.
 - **Cold-read check:** give a fresh read-only agent *only* the repo's `AGENTS.md` (no conversation context) and ask it to state the goal, binding limits, current next step, and build/test command. Fix any misread or ambiguous sentence and re-check only that sentence.
