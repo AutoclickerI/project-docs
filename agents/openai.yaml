@@ -1,4 +1,4 @@
 interface:
-  display_name: "Project Docs"
-  short_description: "Docs aligned with the project goal"
-  default_prompt: "Use $project-docs to restructure this repo's docs."
+  display_name: "Project Docs & Restructure"
+  short_description: "Initialize, audit, or restructure repo code hygiene and lean docs"
+  default_prompt: "Use $project-docs to restructure this repo's code hygiene, config boundaries, and docs."

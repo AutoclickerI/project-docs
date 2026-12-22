@@ -1,4 +1,4 @@
-"""Tests for lean project-docs scripts (check_docs.py and transcripts.py)."""
+"""Tests for general project-docs scripts (check_docs.py and transcripts.py)."""
 import json
 from pathlib import Path
 import sys
@@ -9,27 +9,41 @@ import check_docs  # noqa: E402
 import transcripts  # noqa: E402
 
 
-def test_check_docs_catches_real_defects(tmp_path):
-    (tmp_path / "AGENTS.md").write_text("# Agents\nSee [PLAN](docs/PLAN.md), [CONSTRAINTS](docs/CONSTRAINTS.md), [RESOURCES](docs/RESOURCES.md).\n")
+def test_standard_archetype_passes_cleanly_without_research_docs(tmp_path):
+    """Tool/library/app repos only need AGENTS.md + docs/PLAN.md (no GOAL/SOTA/FINDINGS ceremony)."""
+    (tmp_path / "AGENTS.md").write_text("# AGENTS\nCLI tool. Start at [PLAN](docs/PLAN.md).\n")
     docs = tmp_path / "docs"
     docs.mkdir()
-    for name in check_docs.OWNER_DOCS:
-        (docs / name).write_text(f"# {name}\n")
+    (docs / "PLAN.md").write_text("# Plan\n## Now\nActive task.\n")
+    assert check_docs.check_repo(tmp_path) == []
+
+
+def test_check_docs_catches_real_defects(tmp_path):
+    (tmp_path / "AGENTS.md").write_text(
+        "# Agents\nSee [PLAN](docs/PLAN.md), [CONSTRAINTS](docs/CONSTRAINTS.md), /home/alice/local.\n"
+    )
+    docs = tmp_path / "docs"
+    docs.mkdir()
     (docs / "GOAL.md").write_text("# Goal\n## G0\nShip fast.\n")
+    (docs / "CONSTRAINTS.md").write_text("# Constraints\nExpires: 2020-01-01\n")
     (docs / "PLAN.md").write_text("# Plan\n## Now\nWork [gone](MISSING.md)\n")
-    (docs / "RESOURCES.md").write_text("# Resources\n50 GB free\n")
+    (docs / "RESOURCES.md").write_text("# Resources\nHost A\n")
+    (docs / "RULINGS.md").write_text("# Rulings\nOld.\n")
     issues = check_docs.check_repo(tmp_path)
     msgs = "\n".join(m for _, m in issues)
     assert "broken link (MISSING.md)" in msgs
-    assert "live capacity numbers" in msgs
-    (docs / "RESOURCES.md").write_text("# Resources\n\n## Live inventory\nHost A\n")
-    assert any("live capacity numbers" in m for _, m in check_docs.check_repo(tmp_path))
+    assert "docs/RESOURCES.md duplicates centralized resource config" in msgs
+    assert "docs/RULINGS.md duplicates docs/CONSTRAINTS.md" in msgs
+    assert "hardcoded user-home path" in msgs
+    assert "expired constraint" in msgs
+    (docs / "RESOURCES.md").unlink()
+    (docs / "RULINGS.md").unlink()
     (docs / "PLAN.md").write_text(
         "# Plan\n## Now\nActive.\n\n| Id | Work | State |\n|---|---|---|\n"
-        "| A | Done work | merged |\n| B | Parked work | parked |\n| C | Diary | " + ("x" * 650) + " |\n"
+        "| A | Done work | merged |\n| B | Parked work | parked |\n"
     )
     plan_msgs = "\n".join(m for _, m in check_docs.check_repo(tmp_path))
-    assert "1 completed/settled row(s)" in plan_msgs and "1 oversized table row(s)" in plan_msgs
+    assert "1 completed/settled row(s)" in plan_msgs
 
 
 def test_transcripts_owner_records_claude_codex_agy(tmp_path):

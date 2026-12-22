@@ -1,20 +1,19 @@
 # project-docs
 
-A skill for keeping a research or engineering repository's docs aligned with the owner's ultimate goal (`G0`), with no invented constraints and no historical clutter.
+A general skill for initializing, auditing, and restructuring repositories so code stays deduplicated, config stays centralized, and docs stay lean and aligned with the goal.
 
 ## Layout
 
-- `SKILL.md` — principles, modes (`grill`, `init`, `restructure`, `review`), and cold-read check.
-- `references/doc-set.md` — skeletons for root `AGENTS.md` and `docs/{GOAL,CONSTRAINTS,PLAN,SOTA,FINDINGS,RESOURCES}.md` (+ `docs/reference/` and `FOCUS.md`).
-- `references/grill.md` — question-tool interview rules and question bank.
-- `references/restructure.md` — 8-step workflow for cleaning up existing repos.
-- `scripts/check_docs.py` — structural checker for links, `G0`, `PLAN Now`, and PLAN bloat.
-- `scripts/transcripts.py` — extracts owner-authored messages from Claude Code, Codex and Antigravity transcripts and Hermes session databases.
+- `SKILL.md` — repo archetypes (*Standard* vs *Research*), modes (`init`, `restructure`, `audit`), tools, and cold-read check.
+- `references/doc-set.md` — minimal skeletons for root `AGENTS.md` and `docs/{PLAN,CONSTRAINTS,GOAL,SOTA,FINDINGS}.md` (+ `docs/reference/` and `FOCUS.md`).
+- `references/restructure.md` — 3-phase workflow covering code/config hygiene, boundary alignment, lean doc rewrites, and verification.
+- `scripts/check_docs.py` — structural checker for links, `AGENTS.md` budgets, `CLAUDE.md` shadowing, `G0`, `PLAN Now`, duplicate `RULINGS.md`/`RESOURCES.md`, stale findings, and git branch/worktree hygiene.
+- `scripts/transcripts.py` — extracts owner-authored messages from Claude Code, Codex, Antigravity transcripts, and Hermes SQLite databases.
 
 ## Usage
 
 ```bash
-python3 scripts/check_docs.py /path/to/repo
+python3 scripts/check_docs.py --git /path/to/repo
 python3 -m pytest -q tests/
 ```
 

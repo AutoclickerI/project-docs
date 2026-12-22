@@ -1,108 +1,97 @@
 # The doc set
 
-Every repo has root `AGENTS.md` and `docs/{GOAL,CONSTRAINTS,PLAN,SOTA,FINDINGS,RESOURCES}.md`, plus optional `docs/reference/` and per-lane `FOCUS.md`. Write procedures as defaults with reasons, grants as `you may <action>`, preserve original-language quotes, use absolute dates, and label estimates.
+Match doc weight to the repo's archetype:
+- **Standard (tool / library / app / service):** root `AGENTS.md` + `docs/PLAN.md` (+ `docs/CONSTRAINTS.md` only if real hard limits exist, + optional `docs/reference/environment.md`).
+- **Research / optimization / contest:** adds `docs/GOAL.md`, `docs/SOTA.md`, `docs/FINDINGS.md`, and optional `docs/reference/` / per-lane `FOCUS.md`.
 
-### `AGENTS.md` (sole boot file)
+Write defaults with reasons, preserve original-language owner quotes, use absolute dates, and label estimates. Shared compute hosts, exclusions, workspace paths, and quota policies belong in centralized external config (e.g., `$XDG_CONFIG_HOME/resources/`)—never duplicate them in per-repo `docs/RESOURCES.md` or client memory.
+
+### `AGENTS.md` (sole repo boot file, `≤30L`)
+Keep `AGENTS.md` strictly **repo-local**. Do not copy global working-style, git-hygiene, or shared-resource instructions into every repository.
 ```markdown
 # AGENTS
-<Repo summary and G0 in owner's words.> Owner: <Owner>.
-Start at [PLAN Now](docs/PLAN.md#now). Only [CONSTRAINTS](docs/CONSTRAINTS.md) binds; everything else is a default to improve when G0 gains, and you decide alone everything it does not reserve. Read [RESOURCES](docs/RESOURCES.md), [GOAL](docs/GOAL.md), [PLAN](docs/PLAN.md), [FINDINGS](docs/FINDINGS.md), [SOTA](docs/SOTA.md), and `docs/reference/...` on demand.
+<One-line repo purpose (and G0 if research).> Owner: <Owner>.
+Start at [PLAN Now](docs/PLAN.md#now). <Link only the docs this repo actually uses, e.g. GOAL / CONSTRAINTS / SOTA / FINDINGS / reference/environment.>
 
-## Practice
-- Follow PLAN Now as if the deadline is tonight (no pacing), cut its loop bottleneck first, reuse caches/OSS, measure instead of deliberating, and split independent tasks/hypotheses into parallel subagents/worktrees in priority order.
-- Re-check global + repo RESOURCES.md and live host/quota status at session start, after compaction, and before dispatch: detour immediately on transient failures (never wait), never mark temporary outages/limits permanent, and reclaim recovered hosts or reset quotas right away.
-- Update PLAN continuously as crash-safe resume state (record todos, running jobs/worktrees/paths, and next checks before/as you act; re-prioritize on new evidence; evict completed/stale/obsolete rows and columns, moving receipts to FINDINGS/SOTA); ask <Owner> about unresolved CONSTRAINTS boundary cases.
-- <Project-specific one-liners.>
+## Layout
+- `<src/>` — <primary modules>
+- `<tests/>` — <verification suite>
 
 ## Commands
-- Build (`T0`): `<instant lint/typecheck/single-target compile>`
-- Screen (`T1` / `T2`): `<seconds micro-bench/unit slice>` | `<minutes targeted suite>` (state **proxy honesty**: what could pass T1/T2 and still fail T3)
-- Final (`T3`): `<frozen-logic clean end-to-end cert>` | Ledger: `<path>`
+- Fast check (`T0`): `<instant lint / typecheck / targeted unit test>`
+- Suite (`T1`/`T2`): `<full test command or benchmark screen>`
+- Release / final (`T3`, optional): `<end-to-end cert / build / ledger path>`
 ```
-Treat existing scorers/benchmarks as read-only (never weaken tests to pass; when writing a new scorer, break one line once to prove it catches regressions). Wrap runs in one append-only JSONL ledger (time, commit, config key, replicate, tier `screen|confirm|final`, cost, metric, verdict, artifact); refuse duplicate `(key, replicate, tier)` unless overridden with reason.
 
-### `docs/GOAL.md`
+### `docs/PLAN.md` (`≤120L`, crash-safe live state)
+Reread at session start, resume, and after compaction so work interrupted at any instant resumes cleanly. Put `## Now` first with active order, critical blocker, in-flight worktrees/jobs, and measured edit→verify loop time. Rewrite cells in place (no append-only diaries), separate start dependencies (`Depends on`) from merge gates, and **evict completed/settled rows immediately** (moving durable receipts to `FINDINGS.md` / `SOTA.md` first when present).
+```markdown
+# Plan
+## Now
+Updated <YYYY-MM-DD>.
+- **Order:** 1. <...>; 2. <...>.
+- **Loop:** <edit → test time; largest bottleneck>.
+- **In flight / Parked:** <worktree/SHA + resume condition>.
+
+## Ranked work
+| Rank | Id | Depends on | Work | Done when | State |
+## Open questions
+- <Unresolved intent or boundary question awaiting owner confirmation.>
+```
+
+### `docs/CONSTRAINTS.md` (`≤120L`, optional — verified hard limits only)
+**Never edit `CONSTRAINTS.md` without explicit owner instruction** (propose exact diffs for owner approval). Include only absolute, situation-invariant hard limits (Zone 1) and explicitly verified allowed space (`Phantom constraints killed`). Never put temporal freezes, `Expires:` dates, schedules, host lists, preferences, or gray-zone guesses here—put temporal state in `PLAN.md`, repo-local setup in `docs/reference/environment.md`, shared hosts/quotas in centralized external config, and empirical limits in `FINDINGS.md`. Never maintain a separate `docs/RULINGS.md`.
+```markdown
+# Constraints
+Only absolute, situation-invariant binding limits. Everything outside Zone 1 is open design space.
+## Hard limits (Zone 1)
+1. **<Name>.** [hard] <Rule.> [external: <source>]
+## Owner rules
+2. **<Name>.** [owner] <Rule.> [<Owner>, <YYYY-MM-DD>]
+## Phantom constraints killed (Zone 2 — explicitly allowed space)
+- **<Assumed limit>:** NOT binding — <primary evidence and unlocked design axis>. [verified <YYYY-MM-DD>]
+## Decision rights
+- Reserved for owner: <list, or "none beyond global">.
+```
+
+### `docs/GOAL.md` *(research / optimization / contest repos)*
+**Never edit `GOAL.md` without explicit owner instruction** (propose exact diffs for owner approval).
 ```markdown
 # Goal
-## G0 — <one-line ultimate goal>
-## Score *(graded projects only: formula + Term | Shape | Limit | Now | Slack table)*
+## G0 — <one-line ultimate objective>
+## Score *(graded projects only: formula + Term | Shape | Limit | Now | Slack)*
 ## Target
-Ceiling <value> (<binding resource/spec>). Now <current> = <share> ([SOTA](SOTA.md)); largest gap: <component>.
+Ceiling <value> (<binding spec/physics>). Now <current> = <share> ([SOTA](SOTA.md)); largest gap: <component>.
 ## Subgoals (ranked)
 | Rank | Id | Subgoal | Serves G0 by | Done when |
 ## Non-goals
 - <Deliberately excluded work.>
-## Terms
-- **<Term>:** <meaning for previously misread terms.>
 ```
 
-### `docs/CONSTRAINTS.md`
-Number hard limits before confirmed owner rules; quote external sources. Concrete checks derived from owner criteria go in `PLAN.md`, not here.
-```markdown
-# Constraints
-Only binding limits (with [RESOURCES](RESOURCES.md)).
-## Hard limits (bind above G0)
-1. **<Name>.** [hard] <Rule.> [external: <source>]
-## <Owner>'s rules (below G0)
-2. **<Name>.** [owner] <Rule.> [<Owner>, <date>]
-## Decision rights
-- Reserved for <Owner>: <list, or "none beyond global">.
-- You may: <grants beyond global, or "none">.
-## Boundary cases
-| Rule | Case | Reading | Status (allowed/forbidden | asked date) |
-```
-
-### `docs/PLAN.md`
-`PLAN.md` is the **crash-safe durable todo & resume state** (reread at startup, resume, and after compaction) so a session terminated at any instant resumes with zero lost progress. `Now` is always first and carries the live order, critical chain, in-flight jobs/worktrees/paths, and measured edit→verify loop time. Record active todos and in-flight state *before/as* you act (never only in conversation memory or ephemeral checklists); treat deadlines as tonight (never spread work across self-set future dates); launch independent or nearly-independent ready rows and hypotheses in parallel in priority order via isolated subagents/worktrees; **re-prioritize** whenever evidence or blockers shift; rewrite cells in place (no append-only diaries); and **immediately evict** completed, stale, superseded, or obsolete rows, sections, and columns (move durable receipts to `FINDINGS.md` and headline metrics to `SOTA.md` first). End a turn only when every open row is active/running or genuinely blocked.
-```markdown
-# Plan
-## Now
-Updated <date>.
-- **Order:** 1. <...>; 2. <...>.
-- **Chain:** <step> → <result>, blocked by <measured cause>.
-- **Loop:** <step time> → … = <total>; largest cut by <lever>.
-- **In flight / Parked:** <lane/SHA + resume condition>.
-
-## Levers
-| Candidate | Measured gap | Attainable gain and basis | Next test or reason to revisit | Cost |
-## Ranked work
-| Rank | Id | Serves | Work | Done when | Who | State |
-## Open questions
-- <Unknown that could change the plan.>
-```
-
-### `docs/SOTA.md`
-Standalone PI dashboard: reading it alone shows ceiling %, gap, active HW/ETA, and blockers.
+### `docs/SOTA.md` (`≤60L`, *research / optimization / contest repos*)
+Standalone snapshot: reading it alone shows ceiling %, current best, largest gap, active hardware/ETA, and blockers.
 ```markdown
 # SOTA
-## PI Snapshot
-| Ceiling (bound) | Current best (% of bound) | Largest gap | Active hardware / ETA | Waiting on <Owner> |
+## Snapshot
+| Ceiling (bound) | Current best (% of bound) | Largest gap | Active / ETA | Waiting on owner |
 ## Baseline & Current best
-<Matched end-to-end results, dates, conditions and receipts. Label projections separately.>
-## Comparisons / Prior work
-| Method/Work | Conditions/Relevance | Transfer (`CLONE/ADOPT` / `ADAPT` / `CLEAN-ROOM` / `BUILD` + disqualifying bottleneck) | Evidence |
+<Matched end-to-end results, dates, conditions, and receipts. Label projections separately.>
+## Prior work & baselines
+| Work | Conditions / Relevance | Transfer (`ADOPT` / `ADAPT` / `CLEAN-ROOM` / `BUILD` + bottleneck) | Evidence |
 ```
 
-### `docs/FINDINGS.md`
-Record what was measured, its cost and what remains unverified. Limit negative conclusions to the assumptions the test or bound covered.
+### `docs/FINDINGS.md` (`≤250L`, *research / optimization / contest repos*)
+Load-bearing measurements and receipts; push raw tables/logs to `docs/reference/`. Scope every negative conclusion via `Reopen if` so changed gates, hardware, or models auto-reopen killed ideas instead of burying them permanently.
 ```markdown
 # Findings
 | Quantity | Value ± uncertainty | Scope | Class (measured/static/model/official) | Receipt |
-## Negative results
-| Implementation tested | Result and cause | What it rules out | What remains open | Receipt |
+## Closed recipes
+| Implementation tested | Result and cause | Rules out | Reopen if | Receipt |
 ## Failures
-| Symptom | Cause | Avoid / fix | Cost | Receipt |
-```
-
-### `docs/RESOURCES.md`
-Allowances and standing exclusions only (inherit global defaults; cite the owner's words or external source for overrides; never put live free-RAM/disk numbers, current quota states, or temporary outages/busy hosts here or in `PLAN.md`/`FINDINGS.md`). Treat host failures and quota caps as transient: detour immediately to another healthy host or account (never wait), never mark them permanently unusable, and re-check global + repo `RESOURCES.md` plus live host/quota tools at session start, after compaction, and before dispatch so recovered hosts, freed GPUs, and reset quotas/tickets are reclaimed right away.
-```markdown
-# Resources
-Inherit global servers and models. No project overrides.
+| Symptom | Cause | Avoid / fix | Receipt |
 ```
 
 ### Optional `docs/reference/` & `FOCUS.md`
-- `docs/reference/environment.md`: fastest setup, caches/seeds, inventory, external consumer files.
-- `docs/reference/style.md`: template, language/register, fixed terms, banned phrases, argument spine, 1-pass review rule.
-- `FOCUS.md` (per parallel lane): `State`, `Next step`, `Its check`, `Resources`, `Blocker`.
-- **Post-plateau fan-out (opt-in past a plateau only):** run 3–4 orthogonal worktrees (external SOTA transfer, representation reformulation, low-level/HW bypass, Move-37 wild card); each writes a compact summary in scratch/worktree (mechanism, T1/T2 delta, asymptotic wall, repro—never repo root); a fresh-context recombinator reads only those summaries and the read-only scorer before T3 validation.
+- `docs/reference/environment.md`: repo-local setup, build/test commands, caches/seeds, and data paths (never duplicate shared host tables or quota policies here).
+- `docs/reference/style.md`: writing template, language/register, fixed terms, and review rules.
+- `FOCUS.md` (per parallel lane): `State`, `Next step`, `Its check`, `Blocker`.

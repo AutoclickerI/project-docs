@@ -1,33 +1,38 @@
 ---
 name: project-docs
-description: "Use when initializing, auditing, or fixing repo docs."
+description: "Use when initializing, auditing, or restructuring a repository's code hygiene, config boundaries, and docs."
 metadata:
-  short-description: Keep project docs aligned with the owner's goal
+  short-description: Keep repositories lean, general, and aligned with the goal
 ---
 
 # Project docs
 
-A fresh agent knows only what the repo's docs say: carry the project's one goal (`G0`) and what serves it, each fact once, nothing kept for history.
+A fresh agent knows only what the repository's code and docs say. Keep each fact once in its owning file, drop stale history (`git` keeps history), separate general code from user/environment config, and match doc weight to the repository's archetype.
 
-## Principles
+## Repo archetypes ([templates](references/doc-set.md))
 
-1. **Goal tree:** Keep the repo at `G0`'s current state, with methods open to revision. Every retained doc, plan row, and result must serve `G0`. ([`docs/GOAL.md`](references/doc-set.md#docsgoalmd))
-2. **Only CONSTRAINTS binds:** Hard limits > `G0` > confirmed owner rules. Never invent limits: prohibitions and reservations live only in `CONSTRAINTS.md` (with allowances from `RESOURCES.md`); everything else is a default to beat. Keep owner criteria in the owner's words.
-3. **Steers are evidence, not records:** Check a steer against `G0`, `CONSTRAINTS`, and measurements, warn with evidence if it conflicts, then change the owning doc or code. Newer words replace older ones; transcripts and git keep the history.
-4. **Boot at `AGENTS.md` + `PLAN.md` Now:** `PLAN.md` is crash-safe state: record running jobs, worktrees and next checks before acting, rewrite rows in place, and delete done or stale rows.
-5. **Aim at the ceiling:** Compute the physical/grader ceiling from datasheets or scoring formulas, report results as a fraction of it, and attack the largest gap (spend slack under grader thresholds; ignore ungraded targets).
-6. **Choose the next experiment.** Map the pipeline and reuse existing work first. Rank by credible gain on G0 and test cost. Run independent experiments in parallel. When a prototype loses to a tuned incumbent, separate inherent costs from missing optimizations. Compare the gain needed to win, including integration costs, with the net savings from a specific fix or combination. Test the cheapest change that could reverse the ranking. Transfer applicable optimizations. A failed implementation rules out only what it tested. Record what would make a deferred idea worth revisiting.
-7. **Choose what to ship.** Keep the verified winner while testing challengers in isolation. State what screens leave unverified. Freeze logic before final runs. Replace the incumbent on a matched end-to-end win beyond noise under the same constraints. Delete the superseded path in that change. Keep each fact in its [owning doc](references/doc-set.md) and retain history only to prevent repeats.
+Choose the lightest archetype that fits the repo—never scaffold empty ceremony:
+
+- **Standard (tool / library / app / service):**
+  - **`AGENTS.md`** (`≤30L`): repo-local boot entry point only (1-line purpose, layout, build/test commands, links to repo docs). Never paste global working-style, git-workflow, or host/quota boilerplate here.
+  - **`docs/PLAN.md`** (`≤120L`): crash-safe live state (`## Now` first): active tasks, worktrees, next checks; rewrite in place and evict completed rows immediately.
+  - **`docs/CONSTRAINTS.md`** (`≤120L`, optional): include only when real external or owner hard limits exist. **Never edit without explicit owner instruction.**
+  - **`docs/reference/environment.md`** (optional): repo-local build setup, caches, and data paths.
+- **Research / optimization / contest** (adds to Standard):
+  - **`docs/GOAL.md`**: single objective (`G0`), scoring/target, and ranked subgoals. **Never edit without explicit owner instruction.**
+  - **`docs/SOTA.md`** (`≤60L`): current verified best vs physical/grader ceiling and largest remaining gap.
+  - **`docs/FINDINGS.md`** (`≤250L`): load-bearing measurements and negative receipts (`Reopen if` on closed recipes); push raw tables to `docs/reference/`.
+
+**Never keep in a repo:** `docs/RULINGS.md` (duplicates `CONSTRAINTS.md`) or per-repo `docs/RESOURCES.md` (shared servers, exclusions, paths, and quota policies belong in centralized external config such as `$XDG_CONFIG_HOME/resources/`, never duplicated in repo docs or client memory).
 
 ## Modes
 
-- **grill:** Settle open intent/due decisions via the question tool ([grill](references/grill.md)).
-- **init:** Grill until `G0`, target, subgoals, and boundaries are clear, then write the [doc set](references/doc-set.md).
-- **restructure:** Audit, classify, grill open decisions, rewrite to skeletons, and cold-read ([restructure](references/restructure.md)).
-- **review:** Verify outside findings against live code, start critical-chain fixes first, run independent work in parallel.
+- **init:** settle `G0`, archetype, and real hard limits (using `grill-intent` when available; ask only what code/specs leave open), then scaffold only the docs needed for that archetype ([doc set](references/doc-set.md)).
+- **restructure:** run the 3-phase **Code + Config + Docs** cleanup—deduplicate code/config and remove monkeypatches/hardcoded paths first, kill phantom limits, rewrite lean docs, and verify with tests + cold read ([restructure](references/restructure.md)).
+- **audit:** run `check_docs.py --git` and a fresh-agent **cold read** without rewriting files unless defects are found.
 
-## Tools
+## Tools & Cold-Read Check
 
-- `python3 scripts/check_docs.py <repo>` — structural check (boot links, `G0`, `PLAN Now`, broken links, PLAN bloat).
-- `scripts/transcripts.py` (`owner_records(path)`) — extract owner-authored messages from Claude Code, Codex, Antigravity JSONL transcripts, and Hermes SQLite session DBs.
-- **Cold read:** After `init`/`restructure`, give a fresh agent only the repo and test paired concrete situations (grant vs reservation, hard limit, excluded vs down host, owner hold vs better path, conflicting prompt, fixable slowdown vs binding cost). Fix the exact sentence behind any misreading and re-test only misread items.
+- `python3 scripts/check_docs.py [--git] <repo>` — checks broken links, `CLAUDE.md` shadowing, `G0` presence (when `GOAL.md` exists), `PLAN.md` `## Now`, un-evicted done rows, line-count budgets, duplicate `RULINGS.md` / `RESOURCES.md`, expired `Expires:` constraints, stale closed findings, and (with `--git`) unmerged/merged extra branches and stale worktrees.
+- `scripts/transcripts.py` (`owner_records(path)`) — extracts owner-authored messages from Claude Code, Codex, Antigravity JSONL transcripts, and Hermes SQLite DBs.
+- **Cold-read check:** give a fresh read-only agent *only* the repo's `AGENTS.md` (no conversation context) and ask it to state the goal, binding limits, current next step, and build/test command. Fix any misread or ambiguous sentence and re-check only that sentence.
