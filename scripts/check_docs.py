@@ -6,17 +6,22 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 BACKTICK_MD_RE = re.compile(r"`([^`\n]+\.md(?:#[^`\n]*)?)`")
 FENCE_RE = re.compile(r"```.*?```", re.S)
-EVICTABLE_RE = re.compile(r"^\W*(?:done|dropped|stopped|closed|landed|merged|completed?|finished|superseded|archived|fixed|shipped|retired|obsolete|non-?goal|n/a)\b", re.I)
+# A hyphen inside a compound (fixed-point, closed-loop) is not a status boundary.
+EVICTABLE_RE = re.compile(
+    r"^\W*(?:done|dropped|stopped|closed|landed|merged|completed?|finished|superseded|"
+    r"archived|fixed|shipped|retired|obsolete|non-?goal|n/a)\b(?!-\w)", re.I,
+)
 EXPIRES_RE = re.compile(r"\bExpires:\s*(\d{4}-\d{2}-\d{2})\b", re.I)
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 FROZEN_RE = re.compile(r"\b(?:frozen|never reopen|invariant)\b", re.I)
 PERSONAL_HOME_RE = re.compile(r"(?:/home/[a-zA-Z0-9._-]+/|/Users/[a-zA-Z0-9._-]+/|[A-Za-z]:\\Users\\[a-zA-Z0-9._-]+\\)")
 EPHEMERAL_TMP_LINK_RE = re.compile(r"^(?:/tmp/|~/tmp/|/home/[^/\s]+/tmp/|/Users/[^/\s]+/tmp/)")
-ABS_USER_LINK_RE = re.compile(r"^(?:/home/|/Users/|[A-Za-z]:[\\/])")
+ABS_LINK_RE = re.compile(r"^(?:/|~/|[A-Za-z]:[\\/])")
 # Word-boundary dump/archive tokens (avoids false positives like `topology.md`).
 FORBIDDEN_REF_NAME_RE = re.compile(
     r"(?:^|[_-])(?:archive|archived|logs?|dump|raw|diary|scratch|old|legacy)(?:$|[_.-])|\b20\d{6}\b",
@@ -47,6 +52,12 @@ def _strip_fences(text: str) -> str:
     return FENCE_RE.sub("", text)
 
 
+def _local_target(raw: str) -> str:
+    if "://" in raw or raw.startswith(("#", "mailto:")):
+        return ""
+    return unquote(raw.split("#", 1)[0].split("?", 1)[0])
+
+
 def _check_git(repo: Path) -> list[tuple[str, str]]:
     issues: list[tuple[str, str]] = []
     if _git(repo, "rev-parse", "--is-inside-work-tree").returncode != 0:
@@ -72,16 +83,18 @@ def _check_git(repo: Path) -> list[tuple[str, str]]:
 
 def _ref_snapshot_at_commit(repo: Path, base_ref: str) -> dict[str, int] | None:
     """Return ``{rel_path: line_count}`` for ``docs/reference/**/*.md`` at ``base_ref``, or None if unavailable."""
-    ls = _git(repo, "ls-tree", "-r", "--name-only", base_ref, "docs/reference")
+    # NUL delimiters also disable Git's quoting of non-ASCII paths.
+    ls = _git(repo, "ls-tree", "-rz", "--name-only", base_ref, "docs/reference")
     if ls.returncode != 0:
         return None
     snap: dict[str, int] = {}
-    for rel in ls.stdout.splitlines():
+    for rel in ls.stdout.split("\0"):
         if not rel.endswith(".md"):
             continue
         blob = _git(repo, "show", f"{base_ref}:{rel}")
-        if blob.returncode == 0:
-            snap[rel] = len(blob.stdout.splitlines())
+        if blob.returncode != 0:
+            return None
+        snap[rel] = len(blob.stdout.splitlines())
     return snap
 
 
@@ -90,7 +103,7 @@ def _check_ref_ratchet(repo: Path, cur_refs: dict[str, int], base_ref: str) -> l
     issues: list[tuple[str, str]] = []
     base = _ref_snapshot_at_commit(repo, base_ref)
     if base is None:
-        return issues
+        return [("ERROR", f"ratchet({base_ref}): cannot read Git baseline for docs/reference/")]
     cur_count, base_count = len(cur_refs), len(base)
     if cur_count > REF_MAX_FILES and cur_count > base_count:
         issues.append(("ERROR", f"ratchet({base_ref}): docs/reference/ file count grew {base_count} -> {cur_count} (limit ≤{REF_MAX_FILES})"))
@@ -117,15 +130,17 @@ def _reachable_refs(repo: Path, docs: Path, ref_files: list[Path]) -> set[Path]:
             continue
         visited.add(src)
         txt = _strip_fences(_read(src) or "")
-        raw_targets = LINK_RE.findall(txt) + BACKTICK_MD_RE.findall(txt)
-        for raw in raw_targets:
-            if "://" in raw or raw.startswith(("#", "mailto:")):
+        # Markdown links resolve from the source file. Inline paths may be repo-relative.
+        targets = [(_local_target(raw), (src.parent,)) for raw in LINK_RE.findall(txt)]
+        targets.extend((raw.split("#", 1)[0], (src.parent, repo, docs)) for raw in BACKTICK_MD_RE.findall(txt))
+        for target, bases in targets:
+            if not target or "://" in target or ABS_LINK_RE.match(target):
                 continue
-            target = raw.split("#", 1)[0].split("?", 1)[0]
-            if not target:
-                continue
-            for base_dir in (src.parent, repo, docs):
-                cand = (base_dir / target).resolve()
+            for base_dir in bases:
+                cand = base_dir / target
+                if not cand.is_file():
+                    continue
+                cand = cand.resolve()
                 if cand in ref_set and cand not in visited:
                     queue.append(cand)
                     break
@@ -154,15 +169,16 @@ def check_repo(
         issues.append(("WARN", "docs/RULINGS.md duplicates docs/CONSTRAINTS.md — fold into CONSTRAINTS.md and delete"))
     if (docs / "RESOURCES.md").is_file():
         issues.append(("WARN", "docs/RESOURCES.md duplicates centralized resource config — move repo-local paths to docs/reference/environment.md and delete"))
-    if (goal := _read(docs / "GOAL.md") or "") and not re.search(r"\bG0\b", goal):
+    if (goal := _read(docs / "GOAL.md")) is not None and not re.search(r"\bG0\b", goal):
         issues.append(("ERROR", "docs/GOAL.md has no G0"))
 
     plan = _read(docs / "PLAN.md")
-    if docs.is_dir() and plan is None:
+    if plan is None:
         issues.append(("ERROR", "missing docs/PLAN.md (required crash-safe live state with ## Now)"))
-    elif plan is not None:
-        h2s = re.findall(r"^##\s+(.+)$", plan, re.M)
-        if not h2s or not h2s[0].lower().startswith("now"):
+    else:
+        plan = _strip_fences(plan)
+        h2s = re.findall(r"^##[ \t]+(.+)$", plan, re.M)
+        if not h2s or not re.match(r"now\b", h2s[0], re.I):
             found = f"'{h2s[0]}'" if h2s else "none"
             issues.append(("ERROR", f"docs/PLAN.md first ## section is {found}, expected 'Now'"))
         evictable, hdr = 0, None
@@ -229,7 +245,7 @@ def check_repo(
     # Bounded docs/reference/ anti-bloat checks
     ref_dir = docs / "reference"
     if ref_dir.is_dir():
-        ref_files = sorted(ref_dir.rglob("*.md"))
+        ref_files = sorted(p for p in ref_dir.rglob("*.md") if p.is_file())
         ref_counts = {p.relative_to(repo).as_posix(): len((_read(p) or "").splitlines()) for p in ref_files}
         if len(ref_files) > REF_MAX_FILES:
             issues.append(("WARN", f"docs/reference/ has {len(ref_files)} files (budget ≤{REF_MAX_FILES}) — prune stale/superseded docs; git keeps history"))
@@ -247,21 +263,19 @@ def check_repo(
         for p in ref_files:
             if p.resolve() not in reachable:
                 issues.append(("WARN", f"{p.relative_to(repo).as_posix()}: unreachable orphan reference doc (not linked from AGENTS.md or top-level docs)"))
-        if ratchet_base:
+        if ratchet_base and ref_counts:
             issues.extend(_check_ref_ratchet(repo, ref_counts, ratchet_base))
 
     md_files = ([repo / "AGENTS.md"] if (repo / "AGENTS.md").is_file() else []) + (sorted(docs.rglob("*.md")) if docs.is_dir() else [])
     for p in md_files:
         txt, rel = _strip_fences(_read(p) or ""), p.relative_to(repo).as_posix()
         for raw in LINK_RE.findall(txt):
-            if "://" in raw or raw.startswith(("#", "mailto:")):
-                continue
-            target = raw.split("#", 1)[0].split("?", 1)[0]
+            target = _local_target(raw)
             if not target:
                 continue
             if EPHEMERAL_TMP_LINK_RE.match(target):
                 issues.append(("ERROR", f"{rel}: ephemeral tmp link ({raw})"))
-            elif ABS_USER_LINK_RE.match(target):
+            elif ABS_LINK_RE.match(target):
                 if Path(target).exists():
                     issues.append(("WARN", f"{rel}: non-portable absolute link ({raw})"))
                 else:
@@ -275,12 +289,18 @@ def check_repo(
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="check_docs.py", description=__doc__)
+    ap = argparse.ArgumentParser(prog="check_docs.py", description=__doc__,
+                                 usage="%(prog)s [-h] repo [--git] [--ratchet[=BASE]]")
     ap.add_argument("repo", help="repository path to check")
     ap.add_argument("--git", action="store_true", help="also warn on extra non-main branches and unharvested worktrees")
     ap.add_argument("--ratchet", nargs="?", const="HEAD", default=None, metavar="BASE",
-                    help="fail with ERROR if docs/reference/ file count, total lines, or any oversized file grew vs BASE (default: HEAD)")
-    o = ap.parse_args(argv)
+                    help="fail on over-budget growth in docs/reference/ vs HEAD (use --ratchet=BASE for another revision)")
+    # Reserve the only positional argument for repo in `--ratchet <repo>`.
+    # Keep accepting the original two-argument `--ratchet BASE <repo>` form.
+    args = list(sys.argv[1:] if argv is None else argv)
+    if "--ratchet" in args and sum(not arg.startswith("-") for arg in args) == 1:
+        args[args.index("--ratchet")] = "--ratchet=HEAD"
+    o = ap.parse_args(args)
     issues = check_repo(Path(o.repo).resolve(), check_git=o.git, ratchet_base=o.ratchet)
     for lvl, msg in issues:
         print(f"{lvl}: {msg}")

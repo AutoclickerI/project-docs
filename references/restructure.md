@@ -27,7 +27,7 @@ A repository restructure cleans **code, config boundaries, and docs** in that or
 ## Phase 3 — Verify & Converge
 
 6. **Validate & land:**
-   - Run `python3 scripts/check_docs.py --git --ratchet <repo>` (0 errors; resolve warnings and confirm zero growth on any legacy bloat).
+   - Run `python3 scripts/check_docs.py <repo> --git --ratchet` against `HEAD`. For another baseline, use `--ratchet=BASE`. Resolve errors and warnings and confirm that no over-budget reference metric grew.
    - Run the repository's full test suite to confirm code/config refactors broke nothing.
    - Run one fresh-agent [cold-read check](../SKILL.md#tools--cold-read-check) using only `AGENTS.md`; tighten any misread sentence and re-check only that sentence.
    - Commit naming the restructure and last pre-restructure SHA, converge to `main`, and remove merged/obsolete branches and worktrees.

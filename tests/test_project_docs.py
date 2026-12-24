@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import check_docs  # noqa: E402
@@ -52,20 +54,104 @@ def test_check_docs_catches_real_defects_and_bloat(tmp_path):
 
 def test_missing_or_headingless_plan_is_error(tmp_path):
     (tmp_path / "AGENTS.md").write_text("# AGENTS\nRepo.\n")
+    assert any(l == "ERROR" and "missing docs/PLAN.md" in m for l, m in check_docs.check_repo(tmp_path))
     (tmp_path / "docs").mkdir()
     assert any(l == "ERROR" and "missing docs/PLAN.md" in m for l, m in check_docs.check_repo(tmp_path))
-    (tmp_path / "docs/PLAN.md").write_text("# Plan\nNo h2 heading here.\n")
-    assert any(l == "ERROR" and "expected 'Now'" in m for l, m in check_docs.check_repo(tmp_path))
+    for body in ("No h2 heading here.", "## Nowhere", "```md\n## Now\n```\n## Later"):
+        (tmp_path / "docs/PLAN.md").write_text(f"# Plan\n{body}\n")
+        assert any(l == "ERROR" and "expected 'Now'" in m for l, m in check_docs.check_repo(tmp_path))
 
 
-def test_independent_ratchet_catches_file_count_and_per_file_growth_even_if_total_shrinks(tmp_path):
+@pytest.fixture
+def repo(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# Agents\n")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/PLAN.md").write_text("## Now\n")
+    return tmp_path
+
+
+def test_present_but_empty_goal_needs_g0(repo):
+    (repo / "docs/GOAL.md").touch()
+    assert ("ERROR", "docs/GOAL.md has no G0") in check_docs.check_repo(repo)
+
+
+@pytest.mark.parametrize("state, settled", [
+    ("fixed-point active", False), ("**Closed-loop** tuning", False),
+    ("non-goal", True), ("**DONE**", True), ("fixed", True), ("closed (merged)", True),
+])
+def test_plan_state_matches_whole_words(repo, state, settled):
+    (repo / "docs/PLAN.md").write_text(f"## Now\n| State |\n| --- |\n| {state} |\n")
+    assert any("completed/settled" in m for _, m in check_docs.check_repo(repo)) is settled
+
+
+def test_reference_links_use_markdown_paths_and_ignore_directories(repo):
+    ref = repo / "docs/reference"
+    ref.mkdir()
+    (ref / "folder.md").mkdir()
+    (ref / "user guide.md").write_text("# Guide\n")
+    plan = repo / "docs/PLAN.md"
+    plan.write_text("## Now\n[guide](reference/user%20guide.md#guide)\n")
+    assert check_docs.check_repo(repo) == []
+    plan.write_text("## Now\n[guide](docs/reference/user%20guide.md)\n")
+    messages = [m for _, m in check_docs.check_repo(repo)]
+    assert any("broken link" in m for m in messages)
+    assert any("user guide.md: unreachable orphan" in m for m in messages)
+    plan.write_text("## Now\n`docs/reference/user guide.md`\n")
+    assert check_docs.check_repo(repo) == []
+
+
+def test_absolute_and_malformed_links_cannot_make_a_reference_reachable(repo):
+    ref = repo / "docs/reference"
+    ref.mkdir()
+    guide = ref / "guide.md"
+    guide.write_text("# Guide\n")
+    (repo / "docs/PLAN.md").write_text(f"## Now\n[guide]({guide}) [bad](reference/%00.md)\n")
+    messages = [m for _, m in check_docs.check_repo(repo)]
+    assert any("non-portable absolute link" in m or "ephemeral tmp link" in m for m in messages)
+    assert any("broken link (reference/%00.md)" in m for m in messages)
+    assert any("guide.md: unreachable orphan" in m for m in messages)
+
+
+@pytest.fixture
+def git(tmp_path):
+    def run(*args):
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+    run("init", "-b", "main")
+    return run
+
+
+def test_ratchet_cli_checks_real_base_and_preserves_unicode_paths(repo, git):
+    def cli(*args):
+        return subprocess.run([sys.executable, SCRIPTS / "check_docs.py", *args],
+                              cwd=repo, capture_output=True, text=True)
+
+    ref = repo / "docs/reference"
+    ref.mkdir()
+    (repo / "docs/PLAN.md").write_text("## Now\n[guide](reference/étapes.md)\n")
+    guide = ref / "étapes.md"
+    guide.write_text("x\n" * 301)
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("branch", "baseline")
+    assert cli(".", "--git", "--ratchet").returncode == 0
+    missing = cli(".", "--ratchet=missing")
+    assert missing.returncode == 1 and "cannot read Git baseline" in missing.stdout
+
+    guide.write_text("x\n" * 302)
+    for args, base in [
+        (("--git", "--ratchet", "."), "HEAD"),
+        ((".", "--git", "--ratchet=baseline"), "baseline"),
+        (("--git", "--ratchet", "baseline", "."), "baseline"),
+    ]:
+        result = cli(*args)
+        assert result.returncode == 1, result.stderr
+        assert "merged branch(es)" in result.stdout
+        assert f"ratchet({base}): docs/reference/étapes.md grew 301 -> 302" in result.stdout
+
+
+def test_independent_ratchet_catches_file_count_and_per_file_growth_even_if_total_shrinks(tmp_path, git):
     """Regression for arithmetic counterexample: 1800 -> 1799 total lines while file count 12 -> 13 and max 150 -> 350."""
-    def git(*args):
-        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
-
-    git("init", "-b", "main")
-    git("config", "user.email", "t@example.com")
-    git("config", "user.name", "Test")
     (tmp_path / "AGENTS.md").write_text("# AGENTS\nStart at [PLAN](docs/PLAN.md).\n")
     ref = tmp_path / "docs/reference"
     ref.mkdir(parents=True)

@@ -30,10 +30,10 @@ Choose the lightest archetype that fits the repo—never scaffold empty ceremony
 
 - **init:** settle `G0`, archetype, and real hard limits (using `grill-intent` when available; ask only what code/specs leave open), then scaffold only the docs needed for that archetype ([doc set](references/doc-set.md)).
 - **restructure:** run the 3-phase **Code + Config + Docs** cleanup—deduplicate code/config and remove monkeypatches/hardcoded paths first, kill phantom limits, rewrite lean docs, and verify with tests + cold read ([restructure](references/restructure.md)).
-- **audit:** run `check_docs.py --git` and a fresh-agent **cold read** without rewriting files unless defects are found.
+- **audit:** run `python3 scripts/check_docs.py <repo> --git` and a fresh-agent **cold read** without rewriting files unless defects are found.
 
 ## Tools & Cold-Read Check
 
-- `python3 scripts/check_docs.py [--git] [--ratchet [BASE]] <repo>` — checks broken links, absolute/home/tmp link targets, `CLAUDE.md` shadowing, `AGENTS.md` (`≤30L`), required `docs/PLAN.md` (`## Now`), un-evicted done rows, `docs/reference/` budgets (`≤12` files, `≤300L/file`, `≤2,000L` total), forbidden archive/log dump filenames, unreachable orphan reference docs, duplicate `RULINGS.md` / `RESOURCES.md`, expired `Expires:` constraints, stale closed findings, independent growth ratcheting (`--ratchet`), and (with `--git`) stale branches/worktrees.
+- `python3 scripts/check_docs.py <repo> [--git] [--ratchet[=BASE]]` — checks broken links, absolute/home/tmp link targets, `CLAUDE.md` shadowing, `AGENTS.md` (`≤30L`), required `docs/PLAN.md` (`## Now`), un-evicted done rows, `docs/reference/` budgets (`≤12` files, `≤300L/file`, `≤2,000L` total), forbidden archive/log dump filenames, unreachable orphan reference docs, duplicate `RULINGS.md` / `RESOURCES.md`, expired `Expires:` constraints, stale closed findings, and (with `--git`) stale branches/worktrees. Use `--ratchet` to check growth against `HEAD` or `--ratchet=BASE` for another revision.
 - `scripts/transcripts.py` (`owner_records(path)`) — extracts owner-authored messages from Claude Code, Codex, Antigravity JSONL transcripts, and Hermes SQLite DBs.
 - **Cold-read check:** give a fresh read-only agent *only* the repo's `AGENTS.md` (no conversation context) and ask it to state the goal, binding limits, current next step, and build/test command. Fix any misread or ambiguous sentence and re-check only that sentence.

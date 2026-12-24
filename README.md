@@ -13,8 +13,12 @@ A general skill for initializing, auditing, and restructuring repositories so co
 ## Usage
 
 ```bash
-python3 scripts/check_docs.py --git /path/to/repo
+python3 scripts/check_docs.py path/to/repo --git
+python3 scripts/check_docs.py path/to/repo --git --ratchet
+python3 scripts/check_docs.py path/to/repo --git --ratchet=HEAD~1
 python3 -m pytest -q tests/
 ```
+
+Use `--ratchet` to compare the working tree with `HEAD`, or `--ratchet=BASE` to choose another Git revision. The checker compares file count, total lines, and each file's line count independently. It fails if a count grows and exceeds its budget, or if there are reference files to compare and Git cannot read the baseline.
 
 MIT License — see [LICENSE](LICENSE).
