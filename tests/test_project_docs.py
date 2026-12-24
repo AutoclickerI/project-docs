@@ -197,3 +197,14 @@ def test_transcripts_owner_records_claude_codex_agy(tmp_path):
     ]) + "\n")
     recs = list(transcripts.owner_records(cx))
     assert len(recs) == 1 and recs[0][2] == "hello codex" and recs[0][1]["cwd"] == "/repo"
+
+
+def test_transcript_reports_bad_candidate_numbers_and_keeps_reading(tmp_path):
+    capture = tmp_path / "events.jsonl"
+    row = {"type": "user", "origin": {"kind": "human"}, "message": {"content": "ok"}}
+    capture.write_text('{"kind": "human", bad}\n{"truncated":\n{}\n' + json.dumps(row) + '\n')
+    errors = []
+    output = list(transcripts.owner_records(capture, on_malformed=errors.append))
+    assert [text for _, _, text in output] == ["ok"]
+    assert errors == [1, 2]
+    assert list(transcripts.owner_records(capture)) == output

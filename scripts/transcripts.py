@@ -114,7 +114,8 @@ def _hermes_records(db_path, cwd_prefix=None, session_id=None):
         conn.close()
 
 
-def owner_records(transcript_path, *, cwd_prefix=None, session_id=None):
+def owner_records(transcript_path, *, cwd_prefix=None, session_id=None, on_malformed=None):
+    """Yield human input. Optionally report line numbers of malformed candidate or truncated records."""
     path, cwd = Path(transcript_path or ""), None
     if not path.is_file():
         return
@@ -135,11 +136,20 @@ def owner_records(transcript_path, *, cwd_prefix=None, session_id=None):
                         cwd = rec["payload"].get("cwd", cwd); continue
                 except (ValueError, KeyError, TypeError, AttributeError):
                     pass
-            if not any(k in line for k in ('"human"', '"answers"', '"user.', '"USER_EXPLICIT"')):
+            candidate = any(k in line for k in ('"human"', '"answers"', '"user.', '"USER_EXPLICIT"'))
+            if not candidate and (on_malformed is None or line.rstrip().endswith("}") or not line.strip()):
                 continue
             try:
                 rec = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
+                if on_malformed is not None:
+                    on_malformed(no)
+                continue
+            if not isinstance(rec, dict):
+                if on_malformed is not None:
+                    on_malformed(no)
+                continue
+            if not candidate:
                 continue
             if (txt := owner_text(rec)) and txt.strip():
                 rec.setdefault("timestamp", rec.get("created_at", ""))
